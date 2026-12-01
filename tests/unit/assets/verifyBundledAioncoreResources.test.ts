@@ -147,6 +147,7 @@ describe('verifyBundledAioncoreResources', () => {
   let resourcesDir: string;
   let managedResourcesDir: string;
 
+  // Flushed runtime fixtures can take more than 10 seconds on Windows under build load.
   beforeEach(() => {
     tmp = mkdtempSync(join(tmpdir(), 'aionui-bundled-resources-'));
     resourcesDir = join(tmp, 'resources');
@@ -157,7 +158,7 @@ describe('verifyBundledAioncoreResources', () => {
       nodeRoot: 'node/node-v24.11.0-win-x64',
       nodeExecutable: 'node.exe',
     });
-  });
+  }, 30000);
 
   afterEach(() => {
     rmSync(tmp, { recursive: true, force: true });
