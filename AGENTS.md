@@ -140,6 +140,8 @@ Commits and PR titles must follow the Conventional Commit format defined in [CON
 
 Allowed types: `feat`, `fix`, `perf`, `refactor`, `docs`, `style`, `chore`, `test`, `ci`, `build`.
 
+Commits created in this workspace use Chinese subject descriptions and bodies, retain the type/scope format, and follow the [workspace Chinese commit template](../docs/DOCUMENTATION_GOVERNANCE.md#中文提交信息模板). PR titles retain the existing English requirement.
+
 When opening a PR, fill in the PR body using [.github/pull_request_template.md](.github/pull_request_template.md) and complete its checklists honestly (only check items you actually ran or verified).
 
 **NEVER add AI signatures** (Co-Authored-By, Generated with, etc.).

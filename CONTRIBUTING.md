@@ -32,7 +32,7 @@ Each pull request must contain **exactly one feature or one bug fix** that canno
 
 ## Rule 2: Commit and PR Title Format
 
-Commit messages and PR titles must use Conventional Commit format in English:
+Commit messages and PR titles use Conventional Commit format. Commits created in this workspace use Chinese subject descriptions and bodies with the [workspace proposal fields](../docs/DOCUMENTATION_GOVERNANCE.md#中文提交信息模板); PR titles retain the English requirement:
 
 ```text
 <type>(<scope>): <subject>
@@ -55,9 +55,9 @@ Use one of these types:
 
 Examples:
 
-- `fix(preview): restore local html loading`
-- `feat(workspace): add file preview shortcuts`
-- `docs(contributing): document pr title format`
+- `fix(preview): 修复本地 HTML 加载`
+- `feat(workspace): 添加文件预览快捷操作`
+- `docs(contributing): 说明提交与 PR 标题格式`
 
 ## Rule 3: Pass Local Checks Before Push
 

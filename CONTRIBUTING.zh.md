@@ -32,7 +32,7 @@
 
 ## 规则二：Commit 和 PR 标题格式
 
-Commit message 和 PR 标题必须使用英文 Conventional Commit 格式：
+Commit message 和 PR 标题沿用 Conventional Commit 格式。本工作区创建的提交使用中文标题说明及正文，并填写[工作区方案关联字段](../docs/DOCUMENTATION_GOVERNANCE.md#中文提交信息模板)；PR 标题继续使用英文：
 
 ```text
 <type>(<scope>): <subject>
@@ -55,9 +55,9 @@ Commit message 和 PR 标题必须使用英文 Conventional Commit 格式：
 
 示例：
 
-- `fix(preview): restore local html loading`
-- `feat(workspace): add file preview shortcuts`
-- `docs(contributing): document pr title format`
+- `fix(preview): 修复本地 HTML 加载`
+- `feat(workspace): 添加文件预览快捷操作`
+- `docs(contributing): 说明提交与 PR 标题格式`
 
 ## 规则三：Push 前必须通过本地检查
 
