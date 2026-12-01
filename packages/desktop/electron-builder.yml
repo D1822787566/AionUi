@@ -23,6 +23,8 @@ files:
   - out/renderer/**/*
   # Static resources — use explicit directory inclusion to prevent resource loss
   - public/**/*
+  # Vite already includes fonts in out/renderer/fonts; package that copy once.
+  - '!public/fonts/**/*'
   - package.json
   # Native modules and their runtime dependencies
   - node_modules/better-sqlite3/**/*
@@ -105,6 +107,9 @@ files:
 extraResources:
   - from: public
     to: .
+    filter:
+      - '**/*'
+      - '!fonts{,/**/*}'
   - from: resources/app.png
     to: app.png
   # aioncore binary (pre-compiled per platform/arch, ships its own bun runtime)

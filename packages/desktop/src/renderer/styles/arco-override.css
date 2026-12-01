@@ -1,5 +1,14 @@
 /* Arco Design custom overrides - non-theme related */
 
+/* URL-only source keeps the default available without an installed system font. */
+@font-face {
+  font-family: 'Noto Sans SC';
+  src: url('/fonts/NotoSansSC-VF.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 /*
  * Arco Spin 垂直居中修正。
  *
@@ -81,7 +90,7 @@ body[arco-theme='dark'] {
   --aion-overlay-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
-/* Prefer the same locally installed CJK sans-serif family across interface
+/* Prefer the same bundled CJK sans-serif family across interface
    controls, while preserving an explicitly selected app font. */
 html,
 body {

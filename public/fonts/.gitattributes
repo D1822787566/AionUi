@@ -1,0 +1,3 @@
+# Keep the original font and license bytes identical on every platform.
+*.ttf binary
+OFL.txt -text !eol

@@ -32,7 +32,7 @@ const FontFamilySelect: React.FC<FontFamilySelectProps> = ({ value, onChange }) 
     const list: { label: React.ReactNode; value: string }[] = [
       { label: t('settings.fontFamilySystemDefault'), value: SYSTEM_FONT_FAMILY },
     ];
-    for (const family of fonts) {
+    for (const family of new Set(['Noto Sans SC', ...fonts])) {
       // Render each option in its own face so the menu previews the font.
       list.push({ label: <span style={{ fontFamily: `"${family}"` }}>{family}</span>, value: family });
     }
@@ -53,7 +53,7 @@ const FontFamilySelect: React.FC<FontFamilySelectProps> = ({ value, onChange }) 
       onChange={(next) => onChange(typeof next === 'string' ? next : SYSTEM_FONT_FAMILY)}
       options={options}
       loading={status === 'loading'}
-      showSearch={fonts.length > DROPDOWN_SEARCH_THRESHOLD}
+      showSearch={options.length - 1 > DROPDOWN_SEARCH_THRESHOLD}
       // Options carry JSX labels (font previews), so match on the value (family name) instead.
       filterOption={(inputValue, option) =>
         String((option?.props as { value?: unknown } | undefined)?.value ?? '')
