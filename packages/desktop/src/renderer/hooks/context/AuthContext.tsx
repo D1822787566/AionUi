@@ -1,9 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { PREVIEW_SCOPE_KEY_PREFIX } from '@/renderer/pages/conversation/Preview/context/previewScope';
 import { refreshSession } from '@/common/adapter/sessionRefresh';
-import { baitong } from '@/common/adapter/ipcBridge';
+import { baitong, terminalRegistration } from '@/common/adapter/ipcBridge';
 import { isBackendHttpError } from '@/common/adapter/httpBridge';
 import { BAITONG_ERROR_CODES } from '@/common/types/baitong';
+import { clearGuidDraft } from '@/renderer/pages/guid/hooks/useGuidInput';
 // M6: CSRF removed with legacy webserver — stub functions for compatibility, re-implement in M7
 const withCsrfToken = <T extends Record<string, unknown>>(data: T): T => data;
 const hasValidCsrfToken = (): boolean => true;
@@ -59,6 +60,7 @@ const isDesktopRuntime = typeof window !== 'undefined' && Boolean(window.electro
 // Clear expired auth cache including cookies and localStorage
 // 清除过期的认证缓存，包括 Cookie 和 localStorage
 function clearAuthCache(): void {
+  clearGuidDraft();
   if (typeof window === 'undefined') return;
 
   try {
@@ -207,6 +209,9 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
       if (isDesktopRuntime) {
         const loginState = await baitong.login.invoke({ account: username, password, remember: remember ?? true });
         const account = loginState?.session?.account ?? username;
+        void terminalRegistration.accountChanged
+          .invoke({ kind: 'login', account, operationId: crypto.randomUUID() })
+          .catch(() => console.warn('[TerminalRegistration] Account notification failed'));
         setUser({ id: account, username: account });
         setStatus('authenticated');
         setReady(true);
@@ -334,6 +339,9 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
       // would show a signed-out UI that signs itself back in on the next start.
       // Let the error propagate: the caller keeps the user signed in.
       await baitong.logout.invoke();
+      void terminalRegistration.accountChanged
+        .invoke({ kind: 'logout', operationId: crypto.randomUUID() })
+        .catch(() => console.warn('[TerminalRegistration] Account notification failed'));
       setUser(null);
       setStatus('unauthenticated');
       setReady(true);

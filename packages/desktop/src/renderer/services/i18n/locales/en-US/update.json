@@ -92,5 +92,13 @@
       "promise4": "The open-source repository stays actively maintained, core features stay in sync, and the open-source spirit remains.",
       "noRush": "If you would rather wait, the current version keeps working as usual — it simply no longer receives updates. And once you have completed the first sign-in on the new version, your local data has already moved there, so please use the new version as your day-to-day entry point."
     }
-  }
+  },
+  "currentReleaseNotes": "Current version notes",
+  "currentNotesFailed": "Failed to load version notes.",
+  "historyLoadFailed": "Failed to load update history.",
+  "historyEmpty": "No published versions yet.",
+  "historyLoadMore": "Load older versions",
+  "installedVersionLabel": "Installed",
+  "releasePaused": "Paused",
+  "releaseRolledBack": "Rolled back"
 }

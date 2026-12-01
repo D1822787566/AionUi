@@ -9,9 +9,12 @@ import { Github, Right } from '@icon-park/react';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import classNames from 'classnames';
-import { useSettingsViewMode } from '../settingsViewContext';
+import { useSettingsViewMode } from '../../settingsViewContext';
 import { isElectronDesktop, openExternalUrl } from '@/renderer/utils/platform';
-import FeedbackReportModal from './FeedbackReportModal';
+import FeedbackReportModal from '../FeedbackReportModal';
+import { ipcBridge } from '@/common';
+import type { UpdateReleaseNotes } from '@/common/update/updateTypes';
+import ReleaseHistoryModal from './ReleaseHistoryModal';
 import MarkdownView from '@/renderer/components/Markdown';
 import {
   formatUpdateSize,
@@ -38,7 +41,33 @@ const AboutModalContent: React.FC = () => {
 
   const [includePrerelease, setIncludePrerelease] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
+  const [showReleaseHistory, setShowReleaseHistory] = useState(false);
+  const [currentRelease, setCurrentRelease] = useState<UpdateReleaseNotes | null>(null);
+  const [currentNotesStatus, setCurrentNotesStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
+  const [currentNotesRetry, setCurrentNotesRetry] = useState(0);
   const { state: updateState, versionLabel, actions: updateActions } = useUpdateNotificationController();
+  const currentVersion = updateState.currentVersion || __APP_VERSION__;
+
+  useEffect(() => {
+    if (!isElectron) return;
+    let cancelled = false;
+    setCurrentRelease(null);
+    setCurrentNotesStatus('loading');
+    void ipcBridge.update.getReleaseHistory
+      .invoke({ version: currentVersion })
+      .then((response) => {
+        if (cancelled) return;
+        if (!response?.success || !response.data) throw new Error('Release notes request failed');
+        setCurrentRelease(response.data.releases.find((release) => release.version === currentVersion) ?? null);
+        setCurrentNotesStatus('loaded');
+      })
+      .catch(() => {
+        if (!cancelled) setCurrentNotesStatus('failed');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentVersion, currentNotesRetry, isElectron]);
 
   useEffect(() => {
     const saved = localStorage.getItem('update.includePrerelease');
@@ -147,7 +176,10 @@ const AboutModalContent: React.FC = () => {
     },
     {
       title: t('settings.updateLog'),
-      url: 'https://github.com/iOfficeAI/AionUi/releases',
+      onClick: () => {
+        if (isElectron) setShowReleaseHistory(true);
+        else void openLink('https://github.com/iOfficeAI/AionUi/releases');
+      },
       icon: <Right theme='outline' size='16' className='rtl-mirror' />,
     },
     {
@@ -235,6 +267,29 @@ const AboutModalContent: React.FC = () => {
                 </div>
               </div>
             )}
+            {isElectron && (
+              <section data-testid='current-release-notes' className='w-full max-w-420px mt-20px'>
+                <Typography.Title heading={6} className='!mt-0 !mb-10px text-t-primary'>
+                  {t('update.currentReleaseNotes')}
+                </Typography.Title>
+                {currentNotesStatus === 'loading' ? (
+                  <Typography.Text type='secondary'>{t('update.releaseNotesLoading')}</Typography.Text>
+                ) : currentNotesStatus === 'failed' ? (
+                  <div className='flex items-center justify-between gap-8px'>
+                    <Typography.Text type='secondary'>{t('update.currentNotesFailed')}</Typography.Text>
+                    <Button size='small' onClick={() => setCurrentNotesRetry((value) => value + 1)}>
+                      {t('common.retry')}
+                    </Button>
+                  </div>
+                ) : currentRelease?.body ? (
+                  <div className='max-h-200px overflow-y-auto text-13px text-t-secondary leading-relaxed custom-scrollbar'>
+                    <MarkdownView>{currentRelease.body}</MarkdownView>
+                  </div>
+                ) : (
+                  <Typography.Text type='secondary'>{t('update.noReleaseNotes')}</Typography.Text>
+                )}
+              </section>
+            )}
           </div>
 
           {/* Divider */}
@@ -243,9 +298,11 @@ const AboutModalContent: React.FC = () => {
           {/* Links Section */}
           <div className='flex flex-col gap-4px pt-8px'>
             {linkItems.map((item, index) => (
-              <div
+              <Button
                 key={index}
-                className='flex items-center justify-between px-16px py-12px rd-8px hover:bg-fill-2 transition-all cursor-pointer group'
+                type='text'
+                long
+                className='!flex !items-center !justify-between !h-auto !px-16px !py-12px rd-8px hover:bg-fill-2 transition-colors group'
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
@@ -258,12 +315,19 @@ const AboutModalContent: React.FC = () => {
               >
                 <Typography.Text className='text-14px text-t-primary'>{item.title}</Typography.Text>
                 <div className='text-t-secondary group-hover:text-t-primary transition-colors'>{item.icon}</div>
-              </div>
+              </Button>
             ))}
           </div>
         </div>
       </div>
       <FeedbackReportModal visible={showFeedbackModal} onCancel={() => setShowFeedbackModal(false)} />
+      {isElectron && (
+        <ReleaseHistoryModal
+          visible={showReleaseHistory}
+          currentVersion={currentVersion}
+          onCancel={() => setShowReleaseHistory(false)}
+        />
+      )}
     </div>
   );
 };

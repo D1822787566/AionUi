@@ -34,7 +34,7 @@ export type UseAcpMessageReturn = {
    * Null when no turn is running.
    */
   turnStartedAtMs: number | null;
-  resetState: () => void;
+  resetState: (stoppedTurnId?: string) => void;
   tokenUsage: TokenUsageData | null;
   context_limit: number;
   hasThinkingMessage: boolean;
@@ -132,6 +132,7 @@ export const useAcpMessage = (
   // Guard: after finish arrives, prevent auto-recover from setting running=true
   // until a new 'start' signal arrives for the next turn
   const turnFinishedRef = useRef(false);
+  const stoppedTurnRef = useRef<{ conversationId: string; turnId: string } | null>(null);
 
   // Track whether current turn has a thinking message in the conversation
   const hasThinkingMessageRef = useRef(false);
@@ -258,6 +259,12 @@ export const useAcpMessage = (
       }
 
       if (message.type === 'skill_suggest' || message.type === 'cron_trigger') {
+        return;
+      }
+
+      const stopped = stoppedTurnRef.current;
+      if (stopped?.conversationId === conversation_id && stopped.turnId === message.turn_id) {
+        mergeLiveMessage(transformMessage(message));
         return;
       }
 
@@ -627,7 +634,10 @@ export const useAcpMessage = (
           setHasHydratedRunningState(true);
           return;
         }
-        const isRunning = isConversationProcessing(res);
+        const stopped = stoppedTurnRef.current;
+        const isRunning =
+          isConversationProcessing(res) &&
+          !(stopped?.conversationId === conversation_id && stopped.turnId === res.runtime?.turn_id);
         setRunning(isRunning);
         runningRef.current = isRunning;
         if (isRunning) {
@@ -714,19 +724,23 @@ export const useAcpMessage = (
     };
   }, [conversation_id, options?.prepareRuntime, options?.skipWarmup]);
 
-  const resetState = useCallback(() => {
-    turnFinishedRef.current = true;
-    setRunning(false);
-    runningRef.current = false;
-    setAiProcessing(false);
-    aiProcessingRef.current = false;
-    markTurnEnded();
-    setThought({ subject: '', description: '' });
-    hasContentInTurnRef.current = false;
-    hasThinkingMessageRef.current = false;
-    activeThinkingRef.current = null;
-    setHasThinkingMessage(false);
-  }, [markTurnEnded]);
+  const resetState = useCallback(
+    (stoppedTurnId?: string) => {
+      if (stoppedTurnId) stoppedTurnRef.current = { conversationId: conversation_id, turnId: stoppedTurnId };
+      turnFinishedRef.current = true;
+      setRunning(false);
+      runningRef.current = false;
+      setAiProcessing(false);
+      aiProcessingRef.current = false;
+      markTurnEnded();
+      setThought({ subject: '', description: '' });
+      hasContentInTurnRef.current = false;
+      hasThinkingMessageRef.current = false;
+      activeThinkingRef.current = null;
+      setHasThinkingMessage(false);
+    },
+    [conversation_id, markTurnEnded]
+  );
 
   const fetchSlashCommands = useCallback(() => {
     const runtimeReady = options?.prepareRuntime?.() ?? ensureConversationRuntime(conversation_id);

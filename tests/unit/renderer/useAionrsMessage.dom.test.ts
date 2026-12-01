@@ -224,4 +224,24 @@ describe('useAionrsMessage turn clock', () => {
     expect(result.current.turnStartedAtMs).toBe(300_000);
     nowSpy.mockRestore();
   });
+
+  it('keeps the indicator and clock stopped when more frames arrive for the cancelled turn', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue(null);
+    const { result } = renderHook(() => useAionrsMessage('conv-1'));
+    await waitFor(() => expect(result.current.hasHydratedRunningState).toBe(true));
+    const emit = (turn_id: string, type: string, data: unknown = null) =>
+      act(() =>
+        responseStreamHandlerRef.current?.({ turn_id, type, data, msg_id: turn_id, conversation_id: 'conv-1' })
+      );
+
+    emit('cancelled-turn', 'start');
+    expect(result.current.turnStartedAtMs).not.toBeNull();
+    act(() => result.current.resetState('cancelled-turn'));
+    emit('cancelled-turn', 'tool_group', [{ status: 'Executing', name: 'Tool' }]);
+    expect(result.current.running).toBe(false);
+    expect(result.current.turnStartedAtMs).toBeNull();
+
+    emit('next-turn', 'start');
+    expect(result.current.running).toBe(true);
+  });
 });

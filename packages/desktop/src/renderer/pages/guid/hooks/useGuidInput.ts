@@ -9,7 +9,16 @@ import { useDragUpload } from '@/renderer/hooks/file/useDragUpload';
 import { usePasteService } from '@/renderer/hooks/file/usePasteService';
 import { allSupportedExts, type FileMetadata } from '@/renderer/services/FileService';
 import { measureCaretTop, scrollCaretToLastLine } from '../utils/caretUtils';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+
+let savedDraft: { id: string; input: string; files: ChatFileRef[]; dir: string } | undefined;
+let draftEpoch = 0;
+/** A library "use" navigation resumes the existing home draft and upload owner. */
+export const getPreservedGuidDraftId = (): string | undefined => savedDraft?.id;
+export const clearGuidDraft = (): void => {
+  savedDraft = undefined;
+  draftEpoch++;
+};
 
 export type GuidInputResult = {
   input: string;
@@ -35,7 +44,7 @@ export type GuidInputResult = {
 };
 
 type UseGuidInputOptions = {
-  locationState: { workspace?: string } | null;
+  locationState: { workspace?: string; preservePrefillDraft?: boolean } | null;
   conversation_id: string;
 };
 
@@ -43,9 +52,14 @@ type UseGuidInputOptions = {
  * Hook that manages input state, file handling, and drag/paste for the Guid page.
  */
 export const useGuidInput = ({ locationState, conversation_id }: UseGuidInputOptions): GuidInputResult => {
-  const [input, setInput] = useState('');
-  const [files, setFiles] = useState<ChatFileRef[]>([]);
-  const [dir, setDir] = useState<string>('');
+  const preserved = locationState?.preservePrefillDraft && savedDraft?.id === conversation_id ? savedDraft : undefined;
+  const epoch = useRef(draftEpoch);
+  const [input, setInput] = useState(preserved?.input ?? '');
+  const [files, setFiles] = useState<ChatFileRef[]>(preserved?.files ?? []);
+  const [dir, setDir] = useState<string>(preserved?.dir ?? '');
+  useLayoutEffect(() => {
+    if (epoch.current === draftEpoch) savedDraft = { id: conversation_id, input, files, dir };
+  }, [conversation_id, input, files, dir]);
   const [isInputFocused, setIsInputFocused] = useState(false);
   const [loading, setLoading] = useState(false);
 

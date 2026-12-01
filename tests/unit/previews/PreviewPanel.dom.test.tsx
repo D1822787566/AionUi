@@ -27,9 +27,10 @@ afterEach(() => {
 
 // PreviewPanel pulls in a large dependency graph; under the full concurrent
 // suite the first cold import's transform/resolve can exceed the default 10s
-// timeout (flaky), even though it resolves in a few seconds in isolation. Give
-// these import-bound assertions extra headroom so they don't flake.
-const IMPORT_TIMEOUT_MS = 30000;
+// timeout, even though it resolves in a few seconds in isolation. Cold imports
+// can also exceed 30s on Windows while the rest of the suite is transforming.
+// This budget only covers these module-import assertions.
+const IMPORT_TIMEOUT_MS = 60000;
 
 describe('PreviewPanel', () => {
   it(

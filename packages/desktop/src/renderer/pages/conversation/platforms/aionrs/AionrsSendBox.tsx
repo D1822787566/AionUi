@@ -234,6 +234,7 @@ const AionrsSendBox: React.FC<{
     isProcessing: runtimeView.isProcessing,
   };
   const isCancelling = runtimeView.state === 'cancelling';
+  const hideProcessing = runtimeView.view.localStopping || isCancelling;
   const isBusy = isCancelling || commandQueueRuntimeGate.isProcessing || !commandQueueRuntimeGate.canSendMessage;
 
   const setContentRef = useLatestRef(setContent);
@@ -718,12 +719,12 @@ const AionrsSendBox: React.FC<{
     runtimeView.markStopRequested(turnId);
     try {
       const result = await ipcBridge.conversation.stop.invoke({ conversation_id, turn_id: turnId });
+      resetState(turnId);
       runtimeView.markStopAcknowledged(turnId, result.runtime);
     } catch (error) {
       console.warn('[AionrsSendBox] stop request failed', error);
       runtimeView.resetLocalGate('stop_failed');
     } finally {
-      resetState();
       resetActiveExecution('stop');
     }
   };
@@ -759,8 +760,8 @@ const AionrsSendBox: React.FC<{
         onClear={clear}
       />
       <ThoughtDisplay
-        thought={thought}
-        running={teamRuntime?.loading ?? running}
+        thought={teamRuntime || !hideProcessing ? thought : undefined}
+        running={teamRuntime?.loading ?? (running && !hideProcessing)}
         statusText={teamRuntime?.statusText}
         externalElapsedSource={Boolean(teamRuntime) || turnStartedAtMs != null}
         startedAtMs={teamRuntime ? (teamRuntime.startedAtMs ?? null) : turnStartedAtMs}

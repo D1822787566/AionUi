@@ -81,16 +81,19 @@ body[arco-theme='dark'] {
   --aion-overlay-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
-/* Arco's arco.css puts 'Inter' first in font-family, which causes very thin
-   text on systems that have Inter installed. Override to use system fonts. */
+/* Prefer the same locally installed CJK sans-serif family across interface
+   controls, while preserving an explicitly selected app font. */
 html,
 body {
   /* Global ("app") region font. --app-font-family is set by applyFontFamilies
      when a global font is chosen (empty otherwise), so this falls back to the
-     built-in system stack — keeping default rendering unchanged. Regions that
-     pick no font of their own inherit this global font. */
+     CJK UI stack. Regions without their own selection inherit this font. */
   font-family: var(
     --app-font-family,
+    'Noto Sans SC',
+    'Microsoft YaHei UI',
+    'Microsoft YaHei',
+    'PingFang SC',
     -apple-system,
     BlinkMacSystemFont,
     'Segoe UI',
@@ -98,9 +101,7 @@ body {
     'Helvetica Neue',
     Arial,
     'Noto Sans',
-    'PingFang SC',
     'Hiragino Sans GB',
-    'Microsoft YaHei',
     sans-serif
   );
   /* Global ("app") region font size. --app-font-size defaults to 14px (Arco's

@@ -246,6 +246,7 @@ const AcpSendBox: React.FC<{
     isProcessing: runtimeView.isProcessing,
   };
   const isCancelling = runtimeView.state === 'cancelling';
+  const hideProcessing = runtimeView.view.localStopping || isCancelling;
   const isBusy = isCancelling || commandQueueRuntimeGate.isProcessing || !commandQueueRuntimeGate.canSendMessage;
 
   // Register handler for adding text from preview panel to sendbox
@@ -730,12 +731,12 @@ Please check your local CLI tool authentication status`,
     runtimeView.markStopRequested(turnId);
     try {
       const result = await ipcBridge.conversation.stop.invoke({ conversation_id, turn_id: turnId });
+      resetState(turnId);
       runtimeView.markStopAcknowledged(turnId, result.runtime);
     } catch (error) {
       console.warn('[AcpSendBox] stop request failed', error);
       runtimeView.resetLocalGate('stop_failed');
     } finally {
-      resetState();
       resetActiveExecution('stop');
     }
   };
@@ -795,7 +796,7 @@ Please check your local CLI tool authentication status`,
         onClear={clear}
       />
       <ThoughtDisplay
-        running={teamRuntime?.loading ?? (aiProcessing && !hasThinkingMessage)}
+        running={teamRuntime?.loading ?? (aiProcessing && !hasThinkingMessage && !hideProcessing)}
         statusText={teamRuntime?.statusText}
         externalElapsedSource={Boolean(teamRuntime) || turnStartedAtMs != null}
         startedAtMs={teamRuntime ? (teamRuntime.startedAtMs ?? null) : turnStartedAtMs}

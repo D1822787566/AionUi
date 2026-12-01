@@ -206,6 +206,7 @@ resources/bundled-bun
 resources/bundled-aioncore
 resources/officecli-source
 resources/bundled-officecli
+resources/bundled-file-prepare
 resources/hub
 .agents/
 /resources/windows/support/_sentry-dsn.generated.nsh

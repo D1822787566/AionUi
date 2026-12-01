@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fs } from '@/common/adapter/ipcBridge';
 import { useConfig } from '@/renderer/hooks/config/useConfig';
+import { notifyPromptSourceChanged } from '@/renderer/components/chat/SendBox/PromptTemplates';
 import SettingsPageHeader from './components/SettingsPageHeader';
 import SettingsPageWrapper from './components/SettingsPageWrapper';
 
@@ -125,6 +126,7 @@ const CapabilityFactorySettings: React.FC = () => {
     setLoading(true);
     try {
       await setSavedUrl(endpoint);
+      notifyPromptSourceChanged();
       const catalog = await fs.syncCapabilityFactory.invoke();
       applyCatalog(catalog);
       setFactoryStatus(await fs.getCapabilityFactoryStatus.invoke());

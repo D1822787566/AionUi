@@ -92,5 +92,13 @@
       "promise4": "O repositório open source continua ativo, os recursos principais permanecem sincronizados e o espírito open source se mantém.",
       "noRush": "Se preferir esperar, a versão atual continua funcionando normalmente — apenas não receberá mais atualizações. Mas, assim que você concluir o primeiro login na nova versão, seus dados locais já terão sido migrados para lá; use então a nova versão como seu ponto de acesso do dia a dia."
     }
-  }
+  },
+  "currentReleaseNotes": "Notas da versão atual",
+  "currentNotesFailed": "Não foi possível carregar as notas da versão.",
+  "historyLoadFailed": "Não foi possível carregar o histórico de atualizações.",
+  "historyEmpty": "Nenhuma versão publicada ainda.",
+  "historyLoadMore": "Carregar versões anteriores",
+  "installedVersionLabel": "Instalada",
+  "releasePaused": "Pausada",
+  "releaseRolledBack": "Revertida"
 }

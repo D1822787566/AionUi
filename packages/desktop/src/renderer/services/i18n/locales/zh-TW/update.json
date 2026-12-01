@@ -92,5 +92,13 @@
       "promise4": "開源倉庫持續更新，核心功能保持同步，開源精神不變。",
       "noRush": "如果您暫不升級，當前版本仍可照常使用，只是不會再收到更新；而一旦在新版本完成首次登入，本地資料便已遷移過去，請以新版本作為日常入口。"
     }
-  }
+  },
+  "currentReleaseNotes": "目前版本說明",
+  "currentNotesFailed": "版本說明載入失敗，請重試。",
+  "historyLoadFailed": "更新日誌載入失敗，請重試。",
+  "historyEmpty": "尚無已發布的版本紀錄。",
+  "historyLoadMore": "載入更早版本",
+  "installedVersionLabel": "目前安裝",
+  "releasePaused": "已暫停",
+  "releaseRolledBack": "已回退"
 }

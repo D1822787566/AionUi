@@ -8,6 +8,7 @@ import {
   Communication,
   Computer,
   Earth,
+  FileText,
   Inbox,
   Info,
   Lightning,
@@ -32,6 +33,7 @@ export const BUILTIN_TAB_IDS = [
   'skills',
   'tools',
   'factory',
+  'prompt-templates',
   'appearance',
   'webui',
   'pet',
@@ -113,6 +115,12 @@ const SettingsSider: React.FC<{ collapsed?: boolean; tooltipEnabled?: boolean }>
         path: 'tools',
       },
       factory: { id: 'factory', label: '能力工厂', icon: <Toolkit />, path: 'factory' },
+      'prompt-templates': {
+        id: 'prompt-templates',
+        label: t('conversation.promptTemplates.title'),
+        icon: <FileText />,
+        path: 'prompt-templates',
+      },
       appearance: { id: 'appearance', label: t('settings.appearancePanel'), icon: <Computer />, path: 'appearance' },
       webui: {
         id: 'webui',

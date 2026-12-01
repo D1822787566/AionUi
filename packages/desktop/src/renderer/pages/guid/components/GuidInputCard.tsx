@@ -10,11 +10,15 @@ import { useLayoutContext } from '@/renderer/hooks/context/LayoutContext';
 import { useCompositionInput } from '@/renderer/hooks/chat/useCompositionInput';
 import { Input } from '@arco-design/web-react';
 import type { RefTextAreaType } from '@arco-design/web-react/es/Input';
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
+import { PromptTrigger, usePromptInsertion } from '@/renderer/components/chat/SendBox/PromptTemplates';
 import styles from '../index.module.css';
 import GuidWorkspaceFootnote from './GuidWorkspaceFootnote';
 
 type GuidInputCardProps = {
+  draftId: string;
+  promptRequest?: number;
+  disabled?: boolean;
   focusRequestKey?: string;
   // Input state
   input: string;
@@ -38,7 +42,7 @@ type GuidInputCardProps = {
   onRemoveFile: (path: string) => void;
 
   // Action row
-  actionRow: React.ReactNode;
+  actionRow: (promptTemplateButton: React.ReactNode) => React.ReactNode;
   slashCommandMenu?: React.ReactNode;
 
   // Workspace
@@ -48,6 +52,9 @@ type GuidInputCardProps = {
 };
 
 const GuidInputCard: React.FC<GuidInputCardProps> = ({
+  draftId,
+  promptRequest,
+  disabled,
   focusRequestKey,
   input,
   onInputChange,
@@ -74,6 +81,18 @@ const GuidInputCard: React.FC<GuidInputCardProps> = ({
   const isMobile = layout?.isMobile ?? false;
   const { compositionHandlers, isComposing } = useCompositionInput();
   const inputRef = useRef<RefTextAreaType | null>(null);
+  const getTextarea = useCallback(() => inputRef.current?.dom ?? null, []);
+  const promptInsertion = usePromptInsertion({
+    input,
+    setInput: onInputChange,
+    target: draftId,
+    getTextarea,
+    isComposing,
+    active: !disabled,
+  });
+  useEffect(() => {
+    if (promptRequest) promptInsertion.requestPicker(true);
+  }, [promptRequest]);
   const textareaAutoSize = isMobile ? { minRows: 2, maxRows: 8 } : { minRows: 2, maxRows: 20 };
 
   useEffect(() => {
@@ -84,6 +103,13 @@ const GuidInputCard: React.FC<GuidInputCardProps> = ({
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (isComposing.current) return;
+    if (promptInsertion.handleUndoKeyDown(e)) return;
+    if (!e.shiftKey && (e.key === 'Enter' || e.key === 'Tab') && /^\/prompt\s*$/.test(input)) {
+      e.preventDefault();
+      promptInsertion.requestPicker(true);
+      return;
+    }
+    if (e.key === 'Enter' && !e.shiftKey) promptInsertion.invalidate();
     onKeyDown(e);
   };
 
@@ -124,13 +150,17 @@ const GuidInputCard: React.FC<GuidInputCardProps> = ({
         }}
       >
         <Input.TextArea
+          disabled={disabled}
           ref={inputRef}
           autoSize={textareaAutoSize}
           placeholder={placeholder}
           spellCheck={false}
           className={`text-14px focus:b-none rounded-xl !bg-transparent !b-none !resize-none !py-0 !pe-0 !ps-7px ${styles.lightPlaceholder}`}
           value={input}
-          onChange={onInputChange}
+          onChange={(value) => {
+            promptInsertion.invalidate();
+            onInputChange(value);
+          }}
           onPaste={onPaste}
           onFocus={onFocus}
           onBlur={onBlur}
@@ -147,7 +177,7 @@ const GuidInputCard: React.FC<GuidInputCardProps> = ({
           </div>
         )}
         <UploadProgressBar source='sendbox' />
-        {actionRow}
+        {actionRow(<PromptTrigger insertion={promptInsertion} disabled={disabled} />)}
         {slashCommandMenu && <div className='absolute start-0 end-0 top-[calc(100%+4px)] z-70'>{slashCommandMenu}</div>}
       </div>
       <GuidWorkspaceFootnote

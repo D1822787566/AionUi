@@ -1,5 +1,6 @@
 import { ipcBridge } from '@/common';
-import type { ConversationCompactionAudit } from '@/common/adapter/ipcBridge';
+import type { ConversationRuntimeDiagnostics } from '@/common/adapter/ipcBridge';
+import { isBackendHttpError } from '@/common/adapter/httpBridge';
 import type { TMessage } from '@/common/chat/chatLib';
 import type { TChatConversation } from '@/common/config/storage';
 import { Button } from '@arco-design/web-react';
@@ -102,27 +103,63 @@ export function useConversationExport(options: UseConversationExportOptions): Us
       return transcriptRef.current;
     }
 
-    const conversation = await loadConversation();
+    const conversation = await ipcBridge.conversation.get.invoke({ id: conversation_id });
+    conversationRef.current = conversation;
     if (!conversation) {
       return null;
     }
 
-    const messages = messagesRef.current ?? (await loadAllConversationMessagesPaged(conversation_id));
-    messagesRef.current = messages;
-    let compactionAudit: ConversationCompactionAudit[] = [];
-    try {
-      const response = await ipcBridge.database.getConversationCompactionAudit.invoke({ conversation_id });
-      compactionAudit = response.items;
-    } catch (error) {
-      // Keep export usable with an older backend. Its coverage section will
-      // explicitly show that no pre-compaction snapshots were returned.
-      console.warn('[useConversationExport] Failed to load compaction audit:', error);
+    const [messagesResult, auditResult, runtimeResult] = await Promise.allSettled([
+      loadAllConversationMessagesPaged(conversation_id),
+      ipcBridge.database.getConversationCompactionAudit.invoke({ conversation_id }),
+      ipcBridge.database.getConversationRuntimeDiagnostics.invoke({ conversation_id }),
+    ]);
+    if (messagesResult.status === 'rejected') throw messagesResult.reason;
+    messagesRef.current = messagesResult.value;
+    const rejected = [auditResult, runtimeResult].filter((result) => result.status === 'rejected');
+    const denied = rejected.find(
+      (result) => isBackendHttpError(result.reason) && [401, 403].includes(result.reason.status)
+    );
+    if (denied) throw denied.reason;
+    const missing = rejected.find((result) => isBackendHttpError(result.reason) && result.reason.status === 404);
+    if (missing) {
+      // Distinguish an old backend's missing route from a deleted/inaccessible conversation.
+      const current = await ipcBridge.conversation.get.invoke({ id: conversation_id });
+      if (!current) throw missing.reason;
     }
-    const diagnostic = buildConversationDiagnosticExport(conversation, messages, compactionAudit);
+    const failure = (result: PromiseRejectedResult): 'unsupported' | 'unavailable' =>
+      isBackendHttpError(result.reason) && [404, 405, 501].includes(result.reason.status)
+        ? 'unsupported'
+        : 'unavailable';
+    const runtimeDiagnostics: ConversationRuntimeDiagnostics =
+      runtimeResult.status === 'fulfilled'
+        ? runtimeResult.value
+        : {
+            schemaVersion: 1,
+            status: failure(runtimeResult),
+            snapshotCutoff: null,
+            coverage: {
+              reasons: [failure(runtimeResult) === 'unsupported' ? 'backend_unsupported' : 'collection_failed'],
+            },
+            components: [],
+            events: [],
+          };
+    const diagnostic = buildConversationDiagnosticExport(
+      conversation,
+      messagesResult.value,
+      auditResult.status === 'fulfilled' ? auditResult.value.items : [],
+      {
+        runtimeDiagnostics,
+        compactionAuditCollection:
+          auditResult.status === 'fulfilled'
+            ? { status: 'complete', reasons: [] }
+            : { status: failure(auditResult), reasons: ['collection_failed'] },
+      }
+    );
     const transcript = formatConversationDiagnosticMarkdown(diagnostic);
     transcriptRef.current = transcript;
     return transcript;
-  }, [conversation_id, loadConversation]);
+  }, [conversation_id]);
 
   const openExportFlow = useCallback(async () => {
     if (!conversation_id) {

@@ -8,6 +8,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import GuidActionRow from '@/renderer/pages/guid/components/GuidActionRow';
+import styles from '@/renderer/pages/guid/index.module.css';
 import type { IMcpServer } from '@/common/config/storage';
 import { ipcBridge } from '@/common';
 
@@ -184,6 +185,13 @@ describe('GuidActionRow skill/MCP submenu search', () => {
     vi.clearAllMocks();
     environment.isMobile = false;
     environment.isDesktop = true;
+  });
+
+  it.each([false, true])('places the prompt template button next to plus (mobile: %s)', (isMobile) => {
+    environment.isMobile = isMobile;
+    renderActionRow({ promptTemplateButton: <button type='button'>Prompt templates</button> });
+    const plusEntry = screen.getByTestId('file-upload-btn').closest(`.${styles.actionEntry}`);
+    expect(plusEntry).toContainElement(screen.getByRole('button', { name: 'Prompt templates' }));
   });
 
   it('offers both host files and device upload in the mobile WebUI action sheet', () => {

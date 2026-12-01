@@ -44,6 +44,11 @@ vi.mock('@/common', () => ({
   ipcBridge: {
     shell: { openFile: { invoke: vi.fn() } },
     autoUpdate: { quitAndInstall: { invoke: vi.fn(() => Promise.resolve()) } },
+    update: {
+      getReleaseHistory: {
+        invoke: vi.fn(() => Promise.resolve({ success: true, data: { releases: [] } })),
+      },
+    },
   },
 }));
 

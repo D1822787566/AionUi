@@ -13,6 +13,7 @@ import {
   Communication,
   Computer,
   Earth,
+  FileText,
   Inbox,
   Info,
   Lightning,
@@ -39,19 +40,13 @@ type NavItem = { label: string; icon: React.ReactElement; path: string; id: stri
 type TranslateFn = (key: string, options?: { defaultValue?: string }) => string;
 
 export function getBuiltinSettingsNavItems(isDesktop: boolean, t: TranslateFn): NavItem[] {
-  const builtinMap: Record<string, NavItem> = {
+  const builtinMap: Record<(typeof BUILTIN_TAB_IDS)[number], NavItem> = {
     model: { id: 'model', label: t('settings.model'), icon: <LinkCloud theme='outline' size='16' />, path: 'model' },
     baitong: {
       id: 'baitong',
       label: t('settings.baitong.navLabel'),
       icon: <LinkCloud theme='outline' size='16' />,
       path: 'baitong',
-    },
-    assistants: {
-      id: 'assistants',
-      label: t('settings.assistants', { defaultValue: 'Assistants' }),
-      icon: <Robot theme='outline' size='16' />,
-      path: 'assistants',
     },
     agent: {
       id: 'agent',
@@ -76,6 +71,12 @@ export function getBuiltinSettingsNavItems(isDesktop: boolean, t: TranslateFn): 
       label: '能力工厂',
       icon: <Toolkit theme='outline' size='16' />,
       path: 'factory',
+    },
+    'prompt-templates': {
+      id: 'prompt-templates',
+      label: t('conversation.promptTemplates.title'),
+      icon: <FileText theme='outline' size='16' />,
+      path: 'prompt-templates',
     },
     appearance: {
       id: 'appearance',

@@ -1,4 +1,5 @@
 import type { ConfigKey, ConfigKeyMap } from './configKeys';
+import { resolveCoreCsrfToken } from '@/common/adapter/httpBridge';
 
 type Subscriber = (value: unknown) => void;
 
@@ -24,6 +25,8 @@ async function fetchJson<T>(method: string, path: string, body?: unknown): Promi
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
+  const csrf = /^(POST|PUT|PATCH|DELETE)$/i.test(method) ? resolveCoreCsrfToken() : '';
+  if (csrf) headers['x-csrf-token'] = csrf;
   const response = await fetch(url, {
     method,
     headers,

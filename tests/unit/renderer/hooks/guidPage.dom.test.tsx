@@ -4,10 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LayoutContext } from '@/renderer/hooks/context/LayoutContext';
+import { ipcBridge } from '@/common';
 
 const {
   modelSelectionMock,
@@ -139,6 +140,8 @@ vi.mock('react-router-dom', () => ({
 
 vi.mock('@/common', () => ({
   ipcBridge: {
+    sidebar: { get: { invoke: vi.fn() } },
+    dialog: { showOpen: { invoke: vi.fn() } },
     fs: {
       listAvailableSkills: { invoke: vi.fn().mockResolvedValue([]) },
     },
@@ -171,6 +174,8 @@ vi.mock('@/renderer/pages/guid/hooks/useGuidAssistantSelection', () => ({
 
 vi.mock('@/renderer/pages/guid/hooks/useGuidInput', () => ({
   useGuidInput: () => guidInputMock,
+  getPreservedGuidDraftId: vi.fn(),
+  clearGuidDraft: vi.fn(),
 }));
 
 vi.mock('@/renderer/pages/guid/hooks/useGuidSend', () => ({
@@ -201,7 +206,8 @@ vi.mock('@/renderer/pages/guid/components/GuidActionRow', () => ({
 vi.mock('@/renderer/pages/guid/components/GuidInputCard', () => ({
   default: (props: Record<string, unknown>) => {
     capturedGuidInputCardProps.push(props);
-    return <div data-testid='guid-input-card'>{props.actionRow as React.ReactNode}</div>;
+    const actionRow = props.actionRow as React.ReactNode | ((button: React.ReactNode) => React.ReactNode);
+    return <div data-testid='guid-input-card'>{typeof actionRow === 'function' ? actionRow(null) : actionRow}</div>;
   },
 }));
 
@@ -279,6 +285,7 @@ vi.mock('swr', async () => {
 import GuidPage from '@/renderer/pages/guid/GuidPage';
 
 const guidInputCardProps = {
+  draftId: 'home-draft',
   input: 'Existing Guid draft\nCreate with /cron in AionUi',
   onInputChange: vi.fn(),
   onKeyDown: vi.fn(),
@@ -294,7 +301,7 @@ const guidInputCardProps = {
   dragHandlers: {},
   files: [],
   onRemoveFile: vi.fn(),
-  actionRow: null,
+  actionRow: () => null,
   workspaceDir: '',
   onSelectWorkspace: vi.fn(),
   onClearWorkspace: vi.fn(),
@@ -676,6 +683,51 @@ describe('GuidPage', () => {
 
     // Restore shared mock state for later tests.
     sendMock.isButtonDisabled = false;
+  });
+});
+
+describe('GuidWorkspaceFootnote', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('lists sidebar projects and recent directories before starting a chat', async () => {
+    const { default: GuidWorkspaceFootnote } = await import('@/renderer/pages/guid/components/GuidWorkspaceFootnote');
+    const { addRecentWorkspace } = await import('@/renderer/components/workspace');
+    addRecentWorkspace('D:\\Projects\\My Workspace');
+    addRecentWorkspace('D:\\Recent');
+    vi.mocked(ipcBridge.sidebar.get.invoke).mockResolvedValue({
+      groups: Array.from({ length: 6 }, (_, index) => ({
+        scope: {
+          type: 'project',
+          project_id: `project-${index}`,
+          name: `Project ${index}`,
+          workspace: index === 5 ? 'file:///D:/Projects/My%20Workspace' : `file:///D:/Projects/project-${index}`,
+        },
+        items: [],
+        has_more: false,
+      })),
+      has_more_groups: false,
+    });
+    const onSelectWorkspace = vi.fn();
+    render(<GuidWorkspaceFootnote workspaceDir='' onSelectWorkspace={onSelectWorkspace} onClearWorkspace={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('workspace-selector-btn'));
+    fireEvent.change(await screen.findByPlaceholderText('guid.workspace.searchPlaceholder'), {
+      target: { value: 'Workspace' },
+    });
+    const project = await screen.findByText('Project 5');
+    expect(screen.queryByText('My Workspace')).not.toBeInTheDocument();
+    fireEvent.click(project);
+    expect(onSelectWorkspace).toHaveBeenCalledWith('D:\\Projects\\My Workspace');
+  });
+
+  it('still browses for a folder if sidebar project loading fails', async () => {
+    const { default: GuidWorkspaceFootnote } = await import('@/renderer/pages/guid/components/GuidWorkspaceFootnote');
+    vi.mocked(ipcBridge.sidebar.get.invoke).mockRejectedValueOnce(new Error('unavailable'));
+    vi.mocked(ipcBridge.dialog.showOpen.invoke).mockResolvedValueOnce(['D:\\Manual']);
+    const onSelectWorkspace = vi.fn();
+    render(<GuidWorkspaceFootnote workspaceDir='' onSelectWorkspace={onSelectWorkspace} onClearWorkspace={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('workspace-selector-btn'));
+    fireEvent.click(screen.getByText('team.create.chooseDifferentFolder'));
+    await waitFor(() => expect(onSelectWorkspace).toHaveBeenCalledWith('D:\\Manual'));
   });
 });
 

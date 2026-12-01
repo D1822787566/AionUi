@@ -45,3 +45,23 @@ export async function getConfiguredUpdateBaseUrl(): Promise<string> {
     return envUrl ?? CDN_UPDATE_BASE_URL;
   }
 }
+
+/** Telemetry requires a successful explicit setting read; never use an error fallback. */
+export async function getExplicitUpdateBaseUrl(): Promise<string | null> {
+  const settings = await httpRequest<Record<string, unknown>>(
+    'GET',
+    `/api/settings/client?keys=${encodeURIComponent(UPDATE_BASE_URL_CONFIG_KEY)}`,
+    undefined,
+    { signal: AbortSignal.timeout(5000) }
+  );
+  const saved = settings?.[UPDATE_BASE_URL_CONFIG_KEY];
+  if (saved !== undefined && saved !== null && saved !== '') {
+    const normalized = normalizeUpdateBaseUrl(saved);
+    if (!normalized) throw new Error('INVALID_TERMINAL_REPORT_TARGET');
+    return normalized;
+  }
+  const environment = process.env[UPDATE_BASE_URL_ENV];
+  const normalized = normalizeUpdateBaseUrl(environment);
+  if (environment?.trim() && !normalized) throw new Error('INVALID_TERMINAL_REPORT_TARGET');
+  return normalized;
+}

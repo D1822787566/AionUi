@@ -23,7 +23,7 @@ import GuidModelSelector from './components/GuidModelSelector';
 import QuickActionButtons from './components/QuickActionButtons';
 import FeedbackReportModal from '@/renderer/components/settings/SettingsModal/contents/FeedbackReportModal';
 import { useGuidAssistantSelection } from './hooks/useGuidAssistantSelection';
-import { useGuidInput } from './hooks/useGuidInput';
+import { getPreservedGuidDraftId, useGuidInput } from './hooks/useGuidInput';
 import { useGuidModelSelection } from './hooks/useGuidModelSelection';
 import { useGuidSend } from './hooks/useGuidSend';
 import { useTypewriterPlaceholder } from './hooks/useTypewriterPlaceholder';
@@ -62,6 +62,7 @@ const GuidPage: React.FC = () => {
 
   const localeKey = resolveLocaleKey(i18n.language);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
+  const [promptRequest, setPromptRequest] = useState(0);
 
   // Open external link
   const openLink = useCallback(async (url: string) => {
@@ -138,7 +139,9 @@ const GuidPage: React.FC = () => {
   // Reserve the conversation identity before the first upload. The backend
   // otherwise falls back to the shared `general` upload directory until the
   // first send creates the conversation.
-  const draftConversationId = useState(() => uuid())[0];
+  const draftConversationId = useState(() =>
+    navState?.preservePrefillDraft ? (getPreservedGuidDraftId() ?? uuid()) : uuid()
+  )[0];
   const resetAssistantRequested = navState?.resetAssistant === true;
   const preselectAssistantId = navState?.selectedAssistantId;
   const agentSelection = useGuidAssistantSelection({
@@ -148,7 +151,7 @@ const GuidPage: React.FC = () => {
   });
 
   const guidInput = useGuidInput({
-    locationState: location.state as { workspace?: string } | null,
+    locationState: location.state as { workspace?: string; preservePrefillDraft?: boolean } | null,
     conversation_id: draftConversationId,
   });
   // The `/open` builtin + attach picker browse the backend machine's filesystem
@@ -199,6 +202,7 @@ const GuidPage: React.FC = () => {
   );
   const guidBuiltinSlashCommands = useMemo<SlashCommandItem[]>(
     () => [
+      { name: 'prompt', description: t('conversation.promptTemplates.command'), kind: 'builtin', source: 'builtin' },
       {
         name: 'open',
         description: t('conversation.workspace.addFile', { defaultValue: 'Add File' }),
@@ -229,6 +233,10 @@ const GuidPage: React.FC = () => {
     input: guidInput.input,
     commands: guidSlashCommands,
     onExecuteBuiltin: (name) => {
+      if (name === 'prompt') {
+        setPromptRequest((value) => value + 1);
+        return;
+      }
       onSlashBuiltinCommand(name);
       guidInput.setInput('');
     },
@@ -546,7 +554,7 @@ const GuidPage: React.FC = () => {
       // This pass is the state-clearing replace() right after a prefill — keep
       // the seeded input instead of clearing it.
       skipNextClearRef.current = false;
-    } else {
+    } else if (!preserveCurrentDraft) {
       guidInput.setInput('');
       guidInput.setFiles([]);
     }
@@ -618,12 +626,13 @@ const GuidPage: React.FC = () => {
   const { handleLiveTranscript } = useLiveTranscriptInsertion(guidInput.setInput);
 
   // Build the action row
-  const actionRowNode = (
+  const renderActionRow = (promptTemplateButton: React.ReactNode) => (
     <GuidActionRow
       files={displayFilePaths}
       conversation_id={draftConversationId}
       onFilesUploaded={guidInput.handleFilesUploaded}
       onFilesPicked={guidInput.handleFilesPicked}
+      promptTemplateButton={promptTemplateButton}
       modelSelectorNode={modelSelectorNode}
       isGeminiMode={isGeminiMode}
       modelList={modelSelection.modelList}
@@ -687,6 +696,9 @@ const GuidPage: React.FC = () => {
           />
 
           <GuidInputCard
+            draftId={draftConversationId}
+            promptRequest={promptRequest}
+            disabled={guidInput.loading}
             focusRequestKey={navState?.focusPrefill && navState.prefillPrompt ? location.key : undefined}
             input={guidInput.input}
             onInputChange={handleInputChange}
@@ -703,7 +715,7 @@ const GuidPage: React.FC = () => {
             dragHandlers={guidInput.dragHandlers}
             files={displayFilePaths}
             onRemoveFile={guidInput.handleRemoveFile}
-            actionRow={actionRowNode}
+            actionRow={renderActionRow}
             slashCommandMenu={slashCommandMenuNode}
             workspaceDir={guidInput.dir}
             onSelectWorkspace={(dir) => guidInput.setDir(dir)}

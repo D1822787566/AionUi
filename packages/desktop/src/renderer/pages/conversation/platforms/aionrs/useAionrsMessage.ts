@@ -52,6 +52,7 @@ export const useAionrsMessage = (
   const hydratedConversationRef = useRef<string | null>(null);
   // Current active message ID to filter out events from old requests (prevents aborted request events from interfering with new ones)
   const activeMsgIdRef = useRef<string | null>(null);
+  const stoppedTurnRef = useRef<{ conversationId: string; turnId: string } | null>(null);
   const messageBufferRef = useRef(new Map<string, string>());
   const processedCronMsgIdsRef = useRef(new Set<string>());
 
@@ -210,6 +211,17 @@ export const useAionrsMessage = (
       // Child observations have their own state/history. They never count as
       // parent text, revive its spinner, or affect its empty-output handling.
       if (message.type === 'subagent') return;
+
+      const stopped = stoppedTurnRef.current;
+      if (stopped?.conversationId === conversation_id && stopped.turnId === message.turn_id) {
+        // Keep late transcript updates without restarting the processing indicator.
+        if (message.type !== 'thought') {
+          mergeLiveMessage(
+            transformMessage(message.type === 'acp_permission' ? { ...message, type: 'permission' } : message)
+          );
+        }
+        return;
+      }
 
       if (isErrorTipMessage(message)) {
         setStreamRunning(false);
@@ -417,7 +429,10 @@ export const useAionrsMessage = (
         setHasHydratedRunningState(true);
         return;
       }
-      const isRunning = isConversationProcessing(res);
+      const stopped = stoppedTurnRef.current;
+      const isRunning =
+        isConversationProcessing(res) &&
+        !(stopped?.conversationId === conversation_id && stopped.turnId === res.runtime?.turn_id);
       hydratedConversationRef.current = conversation_id;
       if (!isRunning) {
         // Turn ended while this conversation was in the background — drop the
@@ -448,18 +463,28 @@ export const useAionrsMessage = (
     };
   }, [conversation_id]);
 
-  const resetState = useCallback(() => {
-    setWaitingResponse(false);
-    waitingResponseRef.current = false;
-    setStreamRunning(false);
-    streamRunningRef.current = false;
-    setHasActiveTools(false);
-    hasActiveToolsRef.current = false;
-    setThought({ subject: '', description: '' });
-    hasContentInTurnRef.current = false;
-    // Clear active message ID to prevent filtering events from new messages after stop
-    activeMsgIdRef.current = null;
-  }, []);
+  const resetState = useCallback(
+    (stoppedTurnId?: string) => {
+      if (stoppedTurnId) stoppedTurnRef.current = { conversationId: conversation_id, turnId: stoppedTurnId };
+      const throttle = thoughtThrottleRef.current;
+      if (throttle.timer) clearTimeout(throttle.timer);
+      throttle.timer = null;
+      throttle.pending = null;
+      endConversationTurn(conversation_id);
+      setTurnStartedAtMs(null);
+      setWaitingResponse(false);
+      waitingResponseRef.current = false;
+      setStreamRunning(false);
+      streamRunningRef.current = false;
+      setHasActiveTools(false);
+      hasActiveToolsRef.current = false;
+      setThought({ subject: '', description: '' });
+      hasContentInTurnRef.current = false;
+      // Clear active message ID to prevent filtering events from new messages after stop
+      activeMsgIdRef.current = null;
+    },
+    [conversation_id]
+  );
 
   return {
     thought,

@@ -675,7 +675,7 @@ npm run resetpass -- username
 
 ## Additional Resources
 
-- [Main README](../readme.md)
+- [Main README](../README.md)
 - [中文说明](./readme/readme_ch.md)
 - [日本語ドキュメント](./readme/readme_jp.md)
 - [GitHub Issues](https://github.com/iOfficeAI/AionUi/issues)

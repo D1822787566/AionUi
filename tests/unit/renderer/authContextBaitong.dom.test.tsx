@@ -18,6 +18,7 @@ const { baitongStatus, baitongLogin, baitongLogout } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/common/adapter/ipcBridge', () => ({
+  terminalRegistration: { accountChanged: { invoke: vi.fn().mockResolvedValue(undefined) } },
   baitong: {
     status: { invoke: baitongStatus },
     login: { invoke: baitongLogin },

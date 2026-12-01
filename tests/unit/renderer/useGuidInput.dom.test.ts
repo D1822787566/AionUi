@@ -11,7 +11,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { useGuidInput } from '@/renderer/pages/guid/hooks/useGuidInput';
+import { clearGuidDraft, getPreservedGuidDraftId, useGuidInput } from '@/renderer/pages/guid/hooks/useGuidInput';
 
 vi.mock('@/renderer/hooks/file/useDragUpload', () => ({
   useDragUpload: () => ({ isFileDragging: false, dragHandlers: {} }),
@@ -57,6 +57,33 @@ describe('useGuidInput — ELECTRON-1K6', () => {
     expect(result.current.files).toEqual([{ kind: 'upload', path: '/tmp/c.pdf' }]);
     expect(result.current.dir).toBe('/Users/me/projects/my-project');
   });
+});
+
+it('resumes the same home draft and attachments only on preserved navigation and clears them across authentication', () => {
+  clearGuidDraft();
+  const first = renderHook(() => useGuidInput({ locationState: null, conversation_id: 'home-draft-a' }));
+  act(() => {
+    first.result.current.setInput('已有首页草稿');
+    first.result.current.handleFilesUploaded(['/tmp/attachment.pdf']);
+    first.result.current.setDir('D:/workspace');
+  });
+  first.unmount();
+  expect(getPreservedGuidDraftId()).toBe('home-draft-a');
+  const resumed = renderHook(() =>
+    useGuidInput({ locationState: { preservePrefillDraft: true }, conversation_id: 'home-draft-a' })
+  );
+  expect(resumed.result.current.input).toBe('已有首页草稿');
+  expect(resumed.result.current.files).toEqual([{ kind: 'upload', path: '/tmp/attachment.pdf' }]);
+  expect(resumed.result.current.dir).toBe('D:/workspace');
+  act(() => clearGuidDraft());
+  act(() => resumed.result.current.setInput('旧组件的迟到更新'));
+  resumed.unmount();
+  expect(getPreservedGuidDraftId()).toBeUndefined();
+  const next = renderHook(() =>
+    useGuidInput({ locationState: { preservePrefillDraft: true }, conversation_id: 'home-draft-b' })
+  );
+  expect(next.result.current.input).toBe('');
+  expect(next.result.current.files).toEqual([]);
 });
 
 describe('useGuidInput — source-tagged file kinds', () => {

@@ -53,6 +53,7 @@ const {
     }>,
   },
   runtimeViewMock: {
+    view: { localStopping: false },
     hydrated: true,
     state: 'idle' as const,
     isProcessing: false,

@@ -70,6 +70,7 @@ import { appendSpeechTranscript } from '@/renderer/hooks/system/useSpeechInput';
 import { createChainedDispatch, useLiveTranscriptInsertion } from '@/renderer/hooks/system/useLiveTranscriptInsertion';
 import { getConversationInputHistory, isCaretOnFirstLine } from '@/renderer/utils/chat/messageHistory';
 import './sendbox.css';
+import { PromptTrigger, usePromptInsertion, usePromptTemplates } from './PromptTemplates';
 
 const constVoid = (): void => undefined;
 // 临界值：超过该字符数直接切换至多行模式，避免为超长文本做昂贵的宽度测量
@@ -358,6 +359,13 @@ const SendBox: React.FC<{
   const isInputActive = isInputFocused;
   const { activeBorderColor, inactiveBorderColor, activeShadow } = useInputFocusRing();
   const containerRef = useRef<HTMLDivElement>(null);
+  const { compositionHandlers, isComposing, isComposingState, createKeyDownHandler } = useCompositionInput();
+  const getTextareaElement = useCallback((): HTMLTextAreaElement | null => {
+    const textarea = containerRef.current?.querySelector('textarea');
+    return textarea instanceof HTMLTextAreaElement ? textarea : null;
+  }, []);
+  const promptData = usePromptTemplates();
+
   const singleLineWidthRef = useRef<number>(0);
   const measurementCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const mobileUserFocusIntentUntilRef = useRef(0);
@@ -387,10 +395,43 @@ const SendBox: React.FC<{
   const mentionOwnedPathsRef = useRef<Set<string>>(new Set());
   const everMentionOwnedPathsRef = useRef<Set<string>>(new Set());
   const externalOwnedPathsRef = useRef<Set<string>>(new Set());
+  const templatePreservedPathsRef = useRef<Set<string>>(new Set());
+  const templatePreservedSessionsRef = useRef<Set<string>>(new Set());
   const selectedItemByPathRef = useRef<Map<string, FileSelectionItem>>(new Map());
   const suppressedExternalAppendPathsRef = useRef<Set<string>>(new Set());
   const fetchedAtFileSessionKeyRef = useRef<string | null>(null);
   const highlightScrollRef = useRef<HTMLDivElement>(null);
+  const promptInsertion = usePromptInsertion({
+    input,
+    target: conversationContext?.conversation_id ?? '',
+    getTextarea: getTextareaElement,
+    isComposing,
+    active: active && !disabled,
+    setInput: (text) => {
+      // Replacing a mention label with a template changes text only. Keep its
+      // attached reference, and expose it as a removable chip until restored.
+      const queries = new Set(getAllAtFileQueries(text).map((token) => token.query));
+      for (const item of selectedWorkspaceItems ?? []) {
+        const path = getSelectedItemKey(item);
+        if (
+          path &&
+          mentionOwnedPathsRef.current.has(path) &&
+          !getSelectedItemMatchKeys(item).some((key) => queries.has(key)) &&
+          !externalOwnedPathsRef.current.has(path)
+        ) {
+          externalOwnedPathsRef.current.add(path);
+          templatePreservedPathsRef.current.add(path);
+        }
+      }
+      const retained = new Set(
+        reconcileSessionRefs(text, selectedSessions ?? [], sessionNameByIdRef.current).map((ref) => ref.id)
+      );
+      for (const ref of selectedSessions ?? []) {
+        if (!retained.has(ref.id)) templatePreservedSessionsRef.current.add(ref.id);
+      }
+      setInput(text);
+    },
+  });
 
   // Listen for reply events from message actions
   useAddEventListener('sendbox.reply', (quote) => setReplyQuote(quote), []);
@@ -596,6 +637,13 @@ const SendBox: React.FC<{
 
   const builtinSlashCommands = useMemo<SlashCommandItem[]>(() => {
     const commands: SlashCommandItem[] = [];
+    if (promptData)
+      commands.push({
+        name: 'prompt',
+        description: t('conversation.promptTemplates.command'),
+        kind: 'builtin',
+        source: 'builtin',
+      });
     if (enableBtw) {
       commands.push({
         name: 'btw',
@@ -628,7 +676,7 @@ const SendBox: React.FC<{
       });
     }
     return commands;
-  }, [conversationContext?.conversation_id, enableBtw, onSlashBuiltinCommand, t]);
+  }, [conversationContext?.conversation_id, enableBtw, onSlashBuiltinCommand, Boolean(promptData), t]);
 
   // Skills loaded into this conversation are also invokable via slash. We reuse
   // the global skills index (shared SWR key `skills-index`) purely to attach a
@@ -656,6 +704,10 @@ const SendBox: React.FC<{
     input,
     commands: mergedSlashCommands,
     onExecuteBuiltin: (name) => {
+      if (name === 'prompt') {
+        promptInsertion.requestPicker(true);
+        return;
+      }
       if (name === 'copy') {
         const lastAssistantText = getLastAssistantText(messageList, Boolean(loading));
         if (!lastAssistantText) {
@@ -731,11 +783,6 @@ const SendBox: React.FC<{
     enabled: isAtSessionMenuOpen && Boolean(conversationContext?.conversation_id),
   });
   const isOverlayOpen = isCommandMenuOpen || btwCommand.isOpen || isAtFileMenuOpen || isAtSessionMenuOpen;
-
-  const getTextareaElement = useCallback((): HTMLTextAreaElement | null => {
-    const textarea = containerRef.current?.querySelector('textarea');
-    return textarea instanceof HTMLTextAreaElement ? textarea : null;
-  }, []);
 
   const handleConversationPrefill = useCallback(
     ({ prompt, requestId }: { prompt: string; requestId: number }) => {
@@ -846,6 +893,7 @@ const SendBox: React.FC<{
   }, [input, isInputFocused, isMobile, isSingleLine, syncHighlightTextMetrics]);
 
   const handleTextAreaChange = (value: string) => {
+    promptInsertion.invalidate();
     if (historyNavigationIndex !== null) {
       historyDraftRef.current = null;
       setHistoryNavigationIndex(null);
@@ -1028,6 +1076,17 @@ const SendBox: React.FC<{
 
     const mentionQueries = new Set(allAtFileQueries.map((item) => item.query));
     selectedWorkspaceItems.forEach((item) => rememberSelectedItem(selectedItemByPathRef.current, item));
+    for (const item of selectedWorkspaceItems) {
+      const path = getSelectedItemKey(item);
+      if (
+        path &&
+        templatePreservedPathsRef.current.has(path) &&
+        getSelectedItemMatchKeys(item).some((key) => mentionQueries.has(key))
+      ) {
+        templatePreservedPathsRef.current.delete(path);
+        externalOwnedPathsRef.current.delete(path);
+      }
+    }
 
     const nextMentionOwnedPaths = new Set<string>();
     for (const path of mentionOwnedPathsRef.current) {
@@ -1271,7 +1330,17 @@ const SendBox: React.FC<{
     if (!selectedSessions?.length || !onSelectedSessionsChange) {
       return;
     }
-    const next = reconcileSessionRefs(input, selectedSessions, sessionNameByIdRef.current);
+    const reconciled = new Set(
+      reconcileSessionRefs(input, selectedSessions, sessionNameByIdRef.current).map((ref) => ref.id)
+    );
+    for (const id of templatePreservedSessionsRef.current) {
+      if (reconciled.has(id) || !selectedSessions.some((ref) => ref.id === id)) {
+        templatePreservedSessionsRef.current.delete(id);
+      }
+    }
+    const next = selectedSessions.filter(
+      (ref) => reconciled.has(ref.id) || templatePreservedSessionsRef.current.has(ref.id)
+    );
     if (next.length !== selectedSessions.length) {
       onSelectedSessionsChange(next);
     }
@@ -1328,7 +1397,6 @@ const SendBox: React.FC<{
   );
 
   // 使用共享的输入法合成处理
-  const { compositionHandlers, isComposingState, createKeyDownHandler } = useCompositionInput();
 
   // 使用共享的PasteService集成
   const { onPaste, onFocus: handlePasteFocus } = usePasteService({
@@ -1694,6 +1762,7 @@ const SendBox: React.FC<{
   const draftActionBaseTooltip = addToDraftTooltip ?? addToDraftLabel;
 
   const handlePrimaryAction = () => {
+    promptInsertion.invalidate();
     sendMessageHandler();
   };
 
@@ -2062,6 +2131,24 @@ const SendBox: React.FC<{
         <div style={{ width: '100%' }}>
           {prefix}
           {context}
+          {(selectedSessions ?? []).some((ref) => templatePreservedSessionsRef.current.has(ref.id)) && (
+            <div className='flex flex-wrap gap-6px mb-8px'>
+              {(selectedSessions ?? [])
+                .filter((ref) => templatePreservedSessionsRef.current.has(ref.id))
+                .map((ref) => (
+                  <Tag
+                    key={ref.id}
+                    closable
+                    onClose={() => {
+                      templatePreservedSessionsRef.current.delete(ref.id);
+                      onSelectedSessionsChange?.((selectedSessions ?? []).filter((item) => item.id !== ref.id));
+                    }}
+                  >
+                    @@{sessionNameByIdRef.current[ref.id] ?? ref.id}
+                  </Tag>
+                ))}
+            </div>
+          )}
           {/* Reply quote preview */}
           {replyQuote && (
             <div className='flex items-start gap-10px mb-8px px-12px py-10px rd-10px bg-fill-1 b-1 b-solid b-border-2'>
@@ -2143,6 +2230,7 @@ const SendBox: React.FC<{
                 {renderedTools}
                 {draftActionButton}
                 {afterDraftAction}
+                <PromptTrigger insertion={promptInsertion} disabled={disabled || !active} />
               </span>
             </div>
           )}
@@ -2216,6 +2304,17 @@ const SendBox: React.FC<{
               {...compositionHandlers}
               autoSize={isSingleLine ? false : { minRows: 1, maxRows: 10 }}
               onKeyDown={createKeyDownHandler(handlePrimaryAction, (event) => {
+                if (promptInsertion.handleUndoKeyDown(event)) return true;
+                if (
+                  promptData &&
+                  !event.shiftKey &&
+                  (event.key === 'Enter' || event.key === 'Tab') &&
+                  /^\/prompt\s*$/.test(getTextareaElement()?.value ?? input)
+                ) {
+                  event.preventDefault();
+                  promptInsertion.requestPicker(true);
+                  return true;
+                }
                 return (
                   handleAddToDraftShortcut(event) ||
                   handleAtSessionMenuKeyDown(event) ||
@@ -2249,6 +2348,7 @@ const SendBox: React.FC<{
                 {renderedTools}
                 {draftActionButton}
                 {afterDraftAction}
+                <PromptTrigger insertion={promptInsertion} disabled={disabled || !active} />
               </span>
             </div>
             <div className='sendbox-actions flex items-center gap-1'>

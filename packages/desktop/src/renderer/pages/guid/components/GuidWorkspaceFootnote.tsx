@@ -48,6 +48,19 @@ const PlusIcon = () => (
   </svg>
 );
 
+const pathKey = (path: string): string => {
+  const normalized = path.replace(/\\/g, '/').replace(/\/+$/, '');
+  return /^(?:[a-z]:|\/\/)/i.test(normalized) ? normalized.toLowerCase() : normalized;
+};
+
+const localWorkspacePath = (workspace: string): string => {
+  if (!workspace.startsWith('file:')) return workspace;
+  const url = new URL(workspace);
+  const pathname = decodeURIComponent(url.pathname);
+  if (url.hostname) return ('//' + url.hostname + pathname).replace(/\//g, '\\');
+  return /^\/[a-z]:\//i.test(pathname) ? pathname.slice(1).replace(/\//g, '\\') : pathname;
+};
+
 const GuidWorkspaceFootnote: React.FC<GuidWorkspaceFootnoteProps> = ({
   workspaceDir,
   onSelectWorkspace,
@@ -55,6 +68,7 @@ const GuidWorkspaceFootnote: React.FC<GuidWorkspaceFootnoteProps> = ({
 }) => {
   const { t } = useTranslation();
   const recentWorkspaces = getRecentWorkspaces();
+  const [projectFolders, setProjectFolders] = useState<Array<{ path: string; name: string }>>([]);
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
@@ -62,8 +76,37 @@ const GuidWorkspaceFootnote: React.FC<GuidWorkspaceFootnoteProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    void ipcBridge.sidebar.get
+      .invoke({ limit: 1 })
+      .then(({ groups }) => {
+        if (!current) return;
+        setProjectFolders(
+          groups.flatMap(({ scope }) => {
+            if (scope.type === 'dir') return [{ path: scope.path, name: scope.name }];
+            if (scope.type !== 'project' || !scope.workspace) return [];
+            try {
+              return [{ path: localWorkspacePath(scope.workspace), name: scope.name }];
+            } catch {
+              return [];
+            }
+          })
+        );
+      })
+      .catch(() => {
+        // Recent folders and the manual picker still work.
+        if (current) setProjectFolders([]);
+      });
+    return () => {
+      current = false;
+    };
+  }, [open]);
+
   const handleBrowseWorkspace = useCallback(() => {
     setOpen(false);
+    setSearchQuery('');
     ipcBridge.dialog.showOpen
       .invoke({ properties: ['openDirectory', 'createDirectory'] })
       .then((dirs) => {
@@ -131,15 +174,22 @@ const GuidWorkspaceFootnote: React.FC<GuidWorkspaceFootnoteProps> = ({
     return () => document.removeEventListener('mousedown', handler);
   }, [open, closeDropdown]);
 
-  const filteredRecent = recentWorkspaces.filter((p) => {
-    if (!searchQuery) return true;
-    const name = p.split(/[\\/]/).pop() || p;
-    return (
-      name.toLowerCase().includes(searchQuery.toLowerCase()) || p.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+  const folders = new Map<string, { path: string; name: string }>();
+  for (const folder of projectFolders) {
+    const key = pathKey(folder.path);
+    if (!folders.has(key)) folders.set(key, folder);
+  }
+  for (const path of recentWorkspaces) {
+    const key = pathKey(path);
+    if (!folders.has(key)) folders.set(key, { path, name: path.split(/[\\/]/).pop() || path });
+  }
+  const query = searchQuery.toLowerCase();
+  const filteredFolders = [...folders.values()].filter(({ path, name }) => {
+    return name.toLowerCase().includes(query) || path.toLowerCase().includes(query);
   });
 
-  const workspaceName = workspaceDir ? workspaceDir.split(/[\\/]/).pop() || workspaceDir : '';
+  const workspaceKey = pathKey(workspaceDir);
+  const workspaceName = folders.get(workspaceKey)?.name ?? (workspaceDir.split(/[\\/]/).pop() || workspaceDir);
 
   const dropdownEl = open
     ? createPortal(
@@ -154,12 +204,12 @@ const GuidWorkspaceFootnote: React.FC<GuidWorkspaceFootnoteProps> = ({
             />
           </div>
 
-          {filteredRecent.map((path) => {
-            const name = path.split(/[\\/]/).pop() || path;
-            const isActive = path === workspaceDir;
+          {filteredFolders.map(({ path, name }) => {
+            const isActive = pathKey(path) === workspaceKey;
             return (
               <div
                 key={path}
+                title={path}
                 className={`${styles.wsDropdownItem} ${isActive ? styles.wsDropdownItemActive : ''}`}
                 onClick={() => handleSelectPath(path)}
               >
@@ -182,7 +232,7 @@ const GuidWorkspaceFootnote: React.FC<GuidWorkspaceFootnoteProps> = ({
             );
           })}
 
-          {filteredRecent.length > 0 && <div className={styles.wsDropdownSep} />}
+          {filteredFolders.length > 0 && <div className={styles.wsDropdownSep} />}
 
           <div className={`${styles.wsDropdownItem} ${styles.wsDropdownItemAccent}`} onClick={handleBrowseWorkspace}>
             <PlusIcon />
@@ -259,18 +309,16 @@ const GuidWorkspaceFootnote: React.FC<GuidWorkspaceFootnoteProps> = ({
             ref={triggerRef as React.RefObject<HTMLButtonElement>}
             className={styles.workspaceEmptyBtn}
             data-testid='workspace-selector-btn'
-            onClick={recentWorkspaces.length > 0 ? toggleOpen : handleBrowseWorkspace}
+            onClick={toggleOpen}
           >
             <FolderIcon size={14} />
             <span>{t('guid.workspace.workInProject')}</span>
-            {recentWorkspaces.length > 0 && (
-              <Down
-                theme='outline'
-                size='12'
-                fill='currentColor'
-                style={{ flexShrink: 0, transform: 'translateY(1px)' }}
-              />
-            )}
+            <Down
+              theme='outline'
+              size='12'
+              fill='currentColor'
+              style={{ flexShrink: 0, transform: 'translateY(1px)' }}
+            />
           </button>
           {dropdownEl}
         </>

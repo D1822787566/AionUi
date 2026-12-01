@@ -1,5 +1,8 @@
+import type { ConversationRuntimeDiagnostics } from '@/common/adapter/ipcBridge';
 import type { TMessage } from '@/common/chat/chatLib';
 import type { TChatConversation } from '@/common/config/storage';
+
+declare const __APP_VERSION__: string;
 
 const INVALID_FILENAME_CHARS_RE = /[<>:"/\\|?*]/g;
 const padTimestampPart = (value: number): string => String(value).padStart(2, '0');
@@ -180,12 +183,18 @@ type AcpToolCallUpdateForExport = {
 };
 
 export type ConversationDiagnosticExport = {
-  schemaVersion: 3;
+  schemaVersion: 4;
+  runtimeDiagnostics: ConversationRuntimeDiagnostics;
+  compactionAuditCollection: { status: 'complete' | 'unavailable' | 'unsupported'; reasons: string[] };
   generatedAt: string;
+  applicationVersion: string;
   conversation: {
     id: string;
     name: string;
     type: string;
+    savedSkills: string[] | null;
+    savedSkillsReadAt: string;
+    savedSkillsStatus: 'complete' | 'partial' | 'unknown';
   };
   persistedMessages: Array<Record<string, unknown>>;
   toolExecutions: ConversationDiagnosticToolExecution[];
@@ -314,8 +323,30 @@ const serializePersistedMessage = (message: TMessage): Record<string, unknown> =
 export const buildConversationDiagnosticExport = (
   conversation: TChatConversation,
   messages: TMessage[],
-  compactionAudit: ConversationCompactionAudit[] = []
+  compactionAudit: ConversationCompactionAudit[] = [],
+  collection?: {
+    runtimeDiagnostics?: ConversationRuntimeDiagnostics;
+    compactionAuditCollection?: ConversationDiagnosticExport['compactionAuditCollection'];
+  }
 ): ConversationDiagnosticExport => {
+  const skillValue: unknown =
+    conversation.extra && 'skills' in conversation.extra ? conversation.extra.skills : undefined;
+  const savedSkills = Array.isArray(skillValue)
+    ? skillValue
+        .slice(0, 24)
+        .flatMap((name: unknown) =>
+          typeof name === 'string' &&
+          !/[\\/:?@]/u.test(name) &&
+          !Array.from(name).some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)
+            ? [name.slice(0, 64)]
+            : []
+        )
+    : null;
+  const savedSkillsStatus = !Array.isArray(skillValue)
+    ? 'unknown'
+    : skillValue.length === savedSkills?.length && skillValue.every((name, index) => name === savedSkills?.[index])
+      ? 'complete'
+      : 'partial';
   const persistedToolExecutions = getPersistedToolExecutions(messages);
   const auditedToolExecutions = getAuditedToolExecutions(compactionAudit);
   const compactionHints = getCompactionHints(messages);
@@ -326,12 +357,25 @@ export const buildConversationDiagnosticExport = (
   const missingPreCompactionToolExecutionRecords = Math.max(0, knownClearedToolResults - auditedMicrocompactResults);
 
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
+    runtimeDiagnostics: collection?.runtimeDiagnostics ?? {
+      schemaVersion: 1,
+      status: 'unavailable',
+      snapshotCutoff: null,
+      coverage: { reasons: ['not_collected'] },
+      components: [],
+      events: [],
+    },
+    compactionAuditCollection: collection?.compactionAuditCollection ?? { status: 'complete', reasons: [] },
     generatedAt: new Date().toISOString(),
+    applicationVersion: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'unknown',
     conversation: {
       id: conversation.id,
       name: conversation.name || '',
       type: conversation.type,
+      savedSkills,
+      savedSkillsStatus,
+      savedSkillsReadAt: new Date().toISOString(),
     },
     persistedMessages: messages.map(serializePersistedMessage),
     toolExecutions: [...persistedToolExecutions, ...auditedToolExecutions],
@@ -342,30 +386,75 @@ export const buildConversationDiagnosticExport = (
       preCompactionToolExecutionRecords: auditedToolExecutions.length,
       knownClearedToolResults,
       missingPreCompactionToolExecutionRecords,
-      completeToolExecutionHistory: missingPreCompactionToolExecutionRecords === 0,
+      completeToolExecutionHistory:
+        missingPreCompactionToolExecutionRecords === 0 &&
+        collection?.compactionAuditCollection?.status !== 'unavailable' &&
+        collection?.compactionAuditCollection?.status !== 'unsupported',
     },
   };
 };
 
 export const formatConversationDiagnosticMarkdown = (diagnostic: ConversationDiagnosticExport): string => {
+  const block = (value: unknown): string => '```json\n' + toDiagnosticJson(value) + '\n```';
   const lines = [
     '# AionUi Conversation Diagnostic',
     '',
+    '## Export metadata',
+    '',
+    block({
+      schemaVersion: diagnostic.schemaVersion,
+      applicationVersion: diagnostic.applicationVersion,
+      generatedAt: diagnostic.generatedAt,
+      conversation: diagnostic.conversation,
+    }),
+    '',
     '## Coverage',
     '',
-    toDiagnosticJson(diagnostic.coverage),
+    `Runtime diagnostics: ${diagnostic.runtimeDiagnostics.status}`,
+    '',
+    block({
+      toolHistory: diagnostic.coverage,
+      compactionAuditCollection: diagnostic.compactionAuditCollection,
+      runtimeDiagnostics: diagnostic.runtimeDiagnostics.coverage,
+      collectedAt: diagnostic.runtimeDiagnostics.collectedAt ?? null,
+      snapshotCutoff: diagnostic.runtimeDiagnostics.snapshotCutoff,
+    }),
+    '',
+    '## Component environment',
+    '',
+    block(diagnostic.runtimeDiagnostics.components),
+    '',
+    '## Request timeline',
+    '',
+    block(
+      diagnostic.runtimeDiagnostics.events.filter((event) =>
+        [
+          'turn_start',
+          'turn_end',
+          'generation_start',
+          'generation_end',
+          'attempt_start',
+          'attempt_end',
+          'engine_fallback',
+        ].includes(String(event.event))
+      )
+    ),
+    '',
+    '## Runtime diagnostic events',
+    '',
+    block(diagnostic.runtimeDiagnostics.events),
     '',
     '## Compaction audit (original tool executions before context was removed)',
     '',
-    toDiagnosticJson(diagnostic.compactionAudit),
+    block(diagnostic.compactionAudit),
     '',
     '## Tool executions',
     '',
-    toDiagnosticJson(diagnostic.toolExecutions),
+    block(diagnostic.toolExecutions),
     '',
     '## Persisted conversation messages',
     '',
-    toDiagnosticJson(diagnostic.persistedMessages),
+    block(diagnostic.persistedMessages),
   ];
   return lines.join('\n');
 };

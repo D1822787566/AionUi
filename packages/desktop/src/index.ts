@@ -77,6 +77,7 @@ import {
   setIsQuitting,
 } from './process/utils/tray';
 import { readCloseToTraySetting } from './process/utils/closeToTraySetting';
+import { startTerminalRegistration } from './process/services/terminalRegistration';
 // @ts-expect-error - electron-squirrel-startup doesn't have types
 import electronSquirrelStartup from 'electron-squirrel-startup';
 
@@ -393,6 +394,7 @@ function markBackendReady(backendPort: number, source: string): void {
   if (backendStartedOk) return;
   console.log(`[AionUi] ${source} ready (port=${backendPort})`);
   exposeBackendPort(backendPort);
+  startTerminalRegistration();
   registerCronResumeBridge(backendPort);
   backendStartedOk = true;
   backendStartupFailed = false;

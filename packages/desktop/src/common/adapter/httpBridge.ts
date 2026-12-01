@@ -151,6 +151,7 @@ export function isBackendHttpError(error: unknown): error is BackendHttpError {
  * the caller's existing try/catch keeps working.
  */
 export type HttpRequestOptions = {
+  signal?: AbortSignal;
   silentStatuses?: number[];
   /** Extra request headers merged on top of the default `Content-Type`. */
   headers?: Record<string, string>;
@@ -187,33 +188,38 @@ function isAuthEndpoint(path: string): boolean {
 /**
  * Resolve the Core CSRF double-submit token for the current context.
  *
- * The open-source WebUI removed its CSRF layer with the legacy webserver (M6);
- * a double-submit scheme is slated to return in M7. Until then this is a stub
- * that reports "no token available", so the shared session-refresh primitive
- * (`sessionRefresh.ts`) attaches no `x-csrf-token` header and the backend —
- * which enforces no CSRF check here — accepts the request unchanged.
- *
- * It exists as the single seam every state-changing request would call for its
- * token, so restoring CSRF in M7 (and the aionpro superset, whose backend does
- * enforce the double-submit check) only swaps this body — no caller changes.
- *
- * Returns '' — always, for now.
+ * Non-local Core routes enforce double-submit CSRF. The readable cookie is
+ * issued by Core; desktop/main contexts without that cookie need no header.
  */
 export function resolveCoreCsrfToken(): string {
-  return '';
+  if (typeof document === 'undefined') return '';
+  const prefix = 'aionui-csrf-token=';
+  const cookie = document.cookie
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(prefix));
+  try {
+    return cookie ? decodeURIComponent(cookie.slice(prefix.length)) : '';
+  } catch {
+    return '';
+  }
 }
 
 function sendHttpRequest(
   method: string,
   path: string,
   headers: Record<string, string>,
-  body?: unknown
+  body?: unknown,
+  signal?: AbortSignal
 ): Promise<Response> {
   const url = `${getBaseUrl()}${path}`;
+  const csrf = /^(POST|PUT|PATCH|DELETE)$/i.test(method) ? resolveCoreCsrfToken() : '';
+  const requestHeaders = csrf ? { ...headers, 'x-csrf-token': csrf } : headers;
   return fetch(url, {
     method,
-    headers,
+    headers: requestHeaders,
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal,
   });
 }
 
@@ -235,10 +241,14 @@ export async function httpRequest<T>(
 
   console.debug(
     `[httpBridge] ${method} ${path}`,
-    body !== undefined ? JSON.stringify(redactForLog(body)).slice(0, 500) : '(no body)'
+    body !== undefined
+      ? path.startsWith('/api/prompt-templates')
+        ? '[prompt data omitted]'
+        : JSON.stringify(redactForLog(body)).slice(0, 500)
+      : '(no body)'
   );
 
-  let response = await sendHttpRequest(method, path, headers, body);
+  let response = await sendHttpRequest(method, path, headers, body, options?.signal);
 
   // Expired access cookie → 401. Attempt one silent session refresh, then replay
   // the original request — the WebUI half of the #4124 fix. refreshSession() is a
@@ -249,7 +259,7 @@ export async function httpRequest<T>(
     const refreshed = await refreshSession();
     if (refreshed) {
       console.debug(`[httpBridge] session refreshed, replaying ${method} ${path}`);
-      response = await sendHttpRequest(method, path, headers, body);
+      response = await sendHttpRequest(method, path, headers, body, options?.signal);
     }
   }
 

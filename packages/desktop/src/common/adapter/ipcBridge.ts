@@ -94,6 +94,8 @@ import type {
   UpdateDownloadProgressEvent,
   UpdateDownloadRequest,
   UpdateDownloadResult,
+  UpdateReleaseHistoryRequest,
+  UpdateReleaseHistoryResult,
 } from '../update/updateTypes';
 import type { AgentMetadata } from '@/renderer/utils/model/agentTypes';
 import type { Theme } from '@/common/theme/types';
@@ -770,12 +772,22 @@ export const application = {
 export const update = {
   open: bridge.buildEmitter<{ source?: 'menu' | 'about' | 'tray' }>('update.open'),
   check: bridge.buildProvider<IBridgeResponse<UpdateCheckResult>, UpdateCheckRequest>('update.check'),
+  getReleaseHistory: bridge.buildProvider<IBridgeResponse<UpdateReleaseHistoryResult>, UpdateReleaseHistoryRequest>(
+    'update.release-history'
+  ),
   consumeInstallerLastFailure: bridge.buildProvider<IBridgeResponse<InstallerLastFailureMarker | null>, void>(
     'update.installer-last-failure.consume'
   ),
   download: bridge.buildProvider<IBridgeResponse<UpdateDownloadResult>, UpdateDownloadRequest>('update.download'),
   cancelDownload: bridge.buildProvider<IBridgeResponse, UpdateDownloadCancelRequest>('update.download.cancel'),
   downloadProgress: bridge.buildEmitter<UpdateDownloadProgressEvent>('update.download.progress'),
+};
+
+export const terminalRegistration = {
+  accountChanged: bridge.buildProvider<void, { kind: 'login' | 'logout'; operationId: string; account?: string }>(
+    'terminal-registration.account-changed'
+  ),
+  sourceChanged: bridge.buildProvider<void, void>('terminal-registration.source-changed'),
 };
 
 export const autoUpdate = {
@@ -1682,7 +1694,20 @@ export type ConversationCompactionAuditList = {
   items: ConversationCompactionAudit[];
 };
 
+export type ConversationRuntimeDiagnostics = {
+  schemaVersion: 1;
+  status: 'complete' | 'partial' | 'unavailable' | 'unsupported';
+  collectedAt?: string | null;
+  snapshotCutoff: string | null;
+  coverage: { reasons: string[]; [key: string]: unknown };
+  components: Array<Record<string, unknown>>;
+  events: Array<Record<string, unknown>>;
+};
+
 export const database = {
+  getConversationRuntimeDiagnostics: httpGet<ConversationRuntimeDiagnostics, { conversation_id: string }>(
+    (p) => `/api/conversations/${encodeURIComponent(p.conversation_id)}/runtime-diagnostics`
+  ),
   getConversationMessages: httpGet<
     MessageCursorPage<import('@/common/chat/chatLib').TMessage>,
     GetConversationMessagesParams

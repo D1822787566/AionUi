@@ -21,6 +21,7 @@ describe('resolveFeedbackModule', () => {
     ['/scheduled', 'scheduled-task'],
     ['/scheduled/job-42', 'scheduled-task'],
     ['/assistants', 'assistant-preset'],
+    ['/prompt-templates', 'other'],
     ['/settings/agent', 'agent-detection'],
     ['/settings/agent/claude/repair', 'agent-detection'],
     ['/settings/model', 'model-auth'],

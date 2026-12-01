@@ -10,6 +10,7 @@ const {
 } = require('./rebuildNativeModules');
 const { verifyBundledAioncoreResources } = require('../packages/shared-scripts/src/verify-bundled-aioncore-resources');
 const { verifyOfficecli, verifyHssf } = require('./prepare-officecli');
+const { verifyFilePrepare } = require('./prepare-file-prepare');
 const officecliManifest = require('../resources/officecli/manifest.json');
 
 /**
@@ -26,6 +27,7 @@ function resolveResourcesDir(electronPlatformName, appOutDir, packager) {
 
 function verifyBundledResources(resourcesDir, electronPlatformName, targetArch) {
   if (electronPlatformName === 'win32' && targetArch === 'x64') {
+    verifyFilePrepare(path.join(resourcesDir, 'bundled-file-prepare', 'win32-x64'));
     const officecliDir = path.join(resourcesDir, 'bundled-officecli', 'win32-x64');
     const packagedManifest = JSON.parse(fs.readFileSync(path.join(officecliDir, 'manifest.json'), 'utf8'));
     if (JSON.stringify(packagedManifest) !== JSON.stringify(officecliManifest)) {

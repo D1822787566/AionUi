@@ -39,6 +39,24 @@ export interface UpdateCheckRequest {
   repo?: string;
 }
 
+export type UpdateReleaseNotes = {
+  version: string;
+  body: string;
+  publishedAt?: string;
+  status?: 'published' | 'paused' | 'rolled_back';
+};
+
+export type UpdateReleaseHistoryRequest = {
+  /** Exact installed version for About; omit to browse the release timeline. */
+  version?: string;
+  page?: number;
+};
+
+export type UpdateReleaseHistoryResult = {
+  releases: UpdateReleaseNotes[];
+  hasMore: boolean;
+};
+
 export interface UpdateDownloadRequest {
   /** Optional caller-provided id so renderer can match progress events immediately. */
   downloadId?: string;

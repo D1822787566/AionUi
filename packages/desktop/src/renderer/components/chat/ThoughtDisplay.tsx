@@ -71,6 +71,10 @@ const ThoughtDisplay: React.FC<ThoughtDisplayProps> = ({
 
   // Timer for elapsed time
   useEffect(() => {
+    if (!running) {
+      setElapsedTime(0);
+      return;
+    }
     // Branch A: external timestamp mode with a valid start. Base the elapsed time on the
     // absolute `startedAtMs`, so remount or effect re-runs recompute from the same origin
     // instead of resetting to zero. The inline predicate narrows `startedAtMs` to a number.
@@ -94,11 +98,6 @@ const ThoughtDisplay: React.FC<ThoughtDisplayProps> = ({
     }
 
     // Branch C: non-external mode (non-team). Preserve the original local timer behavior.
-    if (!running && !thought?.subject) {
-      setElapsedTime(0);
-      return;
-    }
-
     startTimeRef.current = Date.now();
     setElapsedTime(0);
 
@@ -108,7 +107,7 @@ const ThoughtDisplay: React.FC<ThoughtDisplayProps> = ({
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [externalElapsedSource, startedAtMs, running, thought?.subject]);
+  }, [externalElapsedSource, startedAtMs, running]);
 
   if (!thought?.subject && !running && !statusText) return null;
   const description = thought?.description && thought.description !== thought.subject ? thought.description : '';

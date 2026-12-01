@@ -98,3 +98,30 @@ describe('httpRequest 401 → refresh → replay (WebUI #4124 fix)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('prompt request transport', () => {
+  afterEach(() => {
+    document.cookie = 'aionui-csrf-token=; Max-Age=0; Path=/';
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  it('attaches the Core CSRF cookie to mutations and passes the same AbortSignal', async () => {
+    document.cookie = 'aionui-csrf-token=fixture-token; Path=/';
+    const fetchMock = vi.fn(async () => jsonResponse(200, { data: { ok: true } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const controller = new AbortController();
+    await httpRequest('POST', '/api/prompt-templates/sync', {}, { signal: controller.signal });
+    expect(fetchMock.mock.calls[0][1].headers['x-csrf-token']).toBe('fixture-token');
+    expect(fetchMock.mock.calls[0][1].signal).toBe(controller.signal);
+  });
+  it('omits template names and bodies from request logs', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(201, { data: { template: {} } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    await httpRequest('POST', '/api/prompt-templates/personal', {
+      name: 'private-template-name',
+      body: 'private-template-body',
+    });
+    expect(JSON.stringify(debug.mock.calls)).not.toContain('private-template');
+  });
+});

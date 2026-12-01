@@ -92,5 +92,13 @@
       "promise4": "오픈소스 저장소는 계속 업데이트되며, 핵심 기능은 동기화되고, 오픈소스 정신은 변하지 않습니다.",
       "noRush": "아직 업그레이드하지 않으셔도 현재 버전은 평소처럼 사용할 수 있으며, 다만 업데이트는 제공되지 않습니다. 그러나 새 버전에서 첫 로그인을 마치면 로컬 데이터는 이미 그쪽으로 이전되므로, 이후에는 새 버전을 평소 사용 입구로 삼아 주세요."
     }
-  }
+  },
+  "currentReleaseNotes": "현재 버전 업데이트 내용",
+  "currentNotesFailed": "업데이트 내용을 불러오지 못했습니다.",
+  "historyLoadFailed": "업데이트 기록을 불러오지 못했습니다.",
+  "historyEmpty": "게시된 버전이 없습니다.",
+  "historyLoadMore": "이전 버전 불러오기",
+  "installedVersionLabel": "설치됨",
+  "releasePaused": "일시 중지됨",
+  "releaseRolledBack": "롤백됨"
 }

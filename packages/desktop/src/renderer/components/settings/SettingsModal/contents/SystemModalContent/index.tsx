@@ -361,11 +361,16 @@ const SystemModalContent: React.FC = () => {
     const draft = updateBaseUrlDraftRef.current.trim();
     if (!draft) {
       setUpdateBaseUrl('');
-      void configService.remove(UPDATE_BASE_URL_CONFIG_KEY).catch(() => {
-        setUpdateBaseUrl(previous);
-        updateBaseUrlDraftRef.current = previous;
-        Message.error(t('settings.updateSourceUrlSaveFailed'));
-      });
+      void configService
+        .remove(UPDATE_BASE_URL_CONFIG_KEY)
+        .then(() => {
+          void ipcBridge.terminalRegistration.sourceChanged.invoke().catch((): void => undefined);
+        })
+        .catch(() => {
+          setUpdateBaseUrl(previous);
+          updateBaseUrlDraftRef.current = previous;
+          Message.error(t('settings.updateSourceUrlSaveFailed'));
+        });
       return;
     }
 
@@ -379,11 +384,16 @@ const SystemModalContent: React.FC = () => {
 
     setUpdateBaseUrl(normalized);
     updateBaseUrlDraftRef.current = normalized;
-    void configService.set(UPDATE_BASE_URL_CONFIG_KEY, normalized).catch(() => {
-      setUpdateBaseUrl(previous);
-      updateBaseUrlDraftRef.current = previous;
-      Message.error(t('settings.updateSourceUrlSaveFailed'));
-    });
+    void configService
+      .set(UPDATE_BASE_URL_CONFIG_KEY, normalized)
+      .then(() => {
+        void ipcBridge.terminalRegistration.sourceChanged.invoke().catch((): void => undefined);
+      })
+      .catch(() => {
+        setUpdateBaseUrl(previous);
+        updateBaseUrlDraftRef.current = previous;
+        Message.error(t('settings.updateSourceUrlSaveFailed'));
+      });
   }, [t, updateBaseUrl]);
 
   // Get system directory info

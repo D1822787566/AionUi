@@ -5,6 +5,8 @@ import DocumentTitle from '@renderer/components/layout/DocumentTitle';
 import { useCrossSessionRateLimitNotice } from '@/renderer/hooks/system/useCrossSessionRateLimitNotice';
 import { useAuth } from '@renderer/hooks/context/AuthContext';
 import { TEAM_MODE_ENABLED } from '@/common/config/constants';
+import { PromptTemplatesProvider } from '@/renderer/components/chat/SendBox/PromptTemplates';
+const PromptLibrary = React.lazy(() => import('@/renderer/components/chat/SendBox/PromptTemplates/Library'));
 const Conversation = React.lazy(() => import('@renderer/pages/conversation'));
 const Guid = React.lazy(() => import('@renderer/pages/guid'));
 const AgentSettings = React.lazy(() => import('@renderer/pages/settings/AgentSettings'));
@@ -59,7 +61,11 @@ const ProtectedLayout: React.FC<{ layout: React.ReactElement }> = ({ layout }) =
     return <Navigate to='/login' replace />;
   }
 
-  return React.cloneElement(layout);
+  return (
+    <PromptTemplatesProvider identityKey={`${status}:${user?.id ?? 'desktop'}`}>
+      {React.cloneElement(layout)}
+    </PromptTemplatesProvider>
+  );
 };
 
 const PanelRoute: React.FC<{ layout: React.ReactElement }> = ({ layout }) => {
@@ -76,6 +82,8 @@ const PanelRoute: React.FC<{ layout: React.ReactElement }> = ({ layout }) => {
         <Route element={<ProtectedLayout layout={layout} />}>
           <Route index element={<Navigate to='/guid' replace />} />
           <Route path='/guid' element={withRouteFallback(Guid)} />
+          <Route path='/prompt-templates' element={<Navigate to='/settings/prompt-templates' replace />} />
+          <Route path='/settings/prompt-templates' element={withRouteFallback(PromptLibrary)} />
           <Route path='/conversation/:id' element={withRouteFallback(Conversation)} />
           <Route
             path='/team/:id'

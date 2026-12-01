@@ -25,6 +25,7 @@ const {
   draftMutateMock,
   draftContentRef,
   runtimeViewIsProcessingRef,
+  processingView,
   switchWorkspaceMock,
   sidebarGetMock,
   useConversationsMock,
@@ -43,6 +44,7 @@ const {
   draftMutateMock: vi.fn(),
   draftContentRef: { current: '' },
   runtimeViewIsProcessingRef: { current: false },
+  processingView: { localStopping: false, running: false },
   switchWorkspaceMock: vi.fn().mockResolvedValue({}),
   sidebarGetMock: vi.fn().mockResolvedValue({ groups: [] }),
   useConversationsMock: vi.fn(),
@@ -142,7 +144,6 @@ vi.mock('@/renderer/components/chat/MobileActionSheet', () => ({
   default: () => null,
   useAttachEntry: () => ({ entries: [], hiddenFileInput: null }),
 }));
-vi.mock('@/renderer/components/chat/ThoughtDisplay', () => ({ default: () => null }));
 vi.mock('@/renderer/components/media/FileAttachButton', () => ({ default: () => null }));
 vi.mock('@/renderer/components/media/FilePreview', () => ({ default: () => null }));
 vi.mock('@/renderer/components/media/HorizontalFileList', () => ({
@@ -234,6 +235,7 @@ vi.mock('@/renderer/pages/conversation/platforms/useConversationCommandQueue', (
 }));
 vi.mock('@/renderer/pages/conversation/runtime/useConversationRuntimeView', () => ({
   useConversationRuntimeView: () => ({
+    view: processingView,
     hydrated: true,
     canSendMessage: true,
     get isProcessing() {
@@ -303,7 +305,8 @@ vi.mock('react-i18next', () => ({
 vi.mock('@/renderer/pages/conversation/platforms/aionrs/useAionrsMessage', () => ({
   useAionrsMessage: () => ({
     thought: { subject: '', description: '' },
-    running: false,
+    running: processingView.running,
+    turnStartedAtMs: processingView.running ? Date.now() - 17_000 : null,
     setActiveMsgId: vi.fn(),
     setWaitingResponse: vi.fn(),
     resetState: vi.fn(),
@@ -388,8 +391,22 @@ describe('AionrsSendBox', () => {
     useTeamPermissionMock.mockReturnValue(null);
     draftContentRef.current = '';
     runtimeViewIsProcessingRef.current = false;
+    processingView.localStopping = false;
+    processingView.running = false;
     sidebarGetMock.mockResolvedValue({ groups: [] });
     switchWorkspaceMock.mockReset().mockResolvedValue({});
+  });
+
+  it('hides the processing indicator while the active turn is being cancelled', () => {
+    processingView.running = true;
+    const sendBox = <AionrsSendBox conversation_id='conv-1' modelSelection={modelSelection} />;
+    const { rerender } = render(sendBox);
+    expect(screen.getByText('conversation.chat.processing')).toBeInTheDocument();
+
+    processingView.localStopping = true;
+    rerender(<AionrsSendBox conversation_id='conv-1' modelSelection={modelSelection} />);
+    expect(screen.queryByText('conversation.chat.processing')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^\(\d+s\)$/)).not.toBeInTheDocument();
   });
 
   it('keeps the default selector usable when a legacy conversation has no workspace', async () => {

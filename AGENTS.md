@@ -103,14 +103,16 @@ node scripts/check-i18n.js
 
 ### Before Pushing
 
+Follow the [workspace commit/push order](../AGENTS.md#提交与推送执行顺序) when working in this workspace. Before committing, run focused tests for the changed behavior; reserve the full suite for the final `just push` gate instead of running the same full suite both before committing and before pushing.
+
 AI agents must not push unless explicitly asked. When pushing, use `just push`, never `git push`:
 
 ```bash
-just push                          # lint → format-check → typecheck → test → git push
+just push                          # lint → format-check → typecheck → i18n-check → test → git push
 just push -u origin feat/branch    # same checks, with extra git push args
 ```
 
-Any step that fails aborts the push. Fix the issue, commit, then retry.
+Any step that fails aborts the push. Diagnose the failure, fix the issue, rerun the relevant tests, commit, then retry the full gate. Changes to code, tests, dependencies, or relevant configuration invalidate affected verification results; the final committed version must pass the full gate.
 
 > **Note for AI agents**: `just push` uses `--quiet` for lint — only errors cause failure. The project has many pre-existing lint _warnings_ which do NOT indicate failure. Judge success by exit code, not by output volume.
 

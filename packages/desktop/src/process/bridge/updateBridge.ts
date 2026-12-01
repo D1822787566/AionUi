@@ -13,6 +13,9 @@ import type {
   UpdateDownloadRequest,
   UpdateDownloadResult,
   UpdateReleaseInfo,
+  UpdateReleaseHistoryRequest,
+  UpdateReleaseHistoryResult,
+  UpdateReleaseNotes,
   GitHubReleaseAsset,
   InstallerLastFailureMarker,
 } from '@/common/update/updateTypes';
@@ -324,8 +327,8 @@ const fetchWithAllowlistedRedirects = async (rawUrl: string, signal: AbortSignal
   throw new Error((await getI18n()).t('update.errors.tooManyRedirects'));
 };
 
-const fetchGitHubReleases = async (repo: string, timeoutMs = 30000): Promise<GitHubReleaseApi[]> => {
-  const url = `https://api.github.com/repos/${repo}/releases`;
+const fetchGitHubReleases = async (repo: string, timeoutMs = 30000, suffix = ''): Promise<GitHubReleaseApi[]> => {
+  const url = `https://api.github.com/repos/${repo}/releases${suffix}`;
 
   // 添加超时控制，防止网络问题导致无限等待 / Add timeout to prevent infinite wait on network issues
   const controller = new AbortController();
@@ -340,11 +343,15 @@ const fetchGitHubReleases = async (repo: string, timeoutMs = 30000): Promise<Git
       signal: controller.signal,
     });
 
+    if (res.status === 404 && suffix.startsWith('/tags/')) return [];
     if (!res.ok) {
       throw new Error((await getI18n()).t('update.errors.githubApiFailed', { status: res.status }));
     }
 
     const json = (await res.json()) as unknown;
+    if (suffix.startsWith('/tags/') && json && typeof json === 'object' && 'tag_name' in json) {
+      return [json as GitHubReleaseApi];
+    }
     if (!Array.isArray(json)) {
       throw new Error((await getI18n()).t('update.errors.githubApiNotArray'));
     }
@@ -416,7 +423,11 @@ type UpdateCenterCheckResponse = {
  * is not the public CDN. The update center keeps the notes in SQLite and
  * exposes them through its unauthenticated client check endpoint.
  */
-const fetchUpdateCenterReleaseNotes = async (baseUrl: string, version: string): Promise<ReleaseNotesEnrichment> => {
+const fetchUpdateCenterReleaseNotes = async (
+  baseUrl: string,
+  version: string,
+  currentVersion: string
+): Promise<ReleaseNotesEnrichment> => {
   if (baseUrl === DEFAULT_UPDATE_BASE_URL) return {};
 
   let url: URL;
@@ -427,7 +438,8 @@ const fetchUpdateCenterReleaseNotes = async (baseUrl: string, version: string): 
   }
   url.searchParams.set('product', 'aionui');
   url.searchParams.set('channel', 'stable');
-  url.searchParams.set('version', version);
+  // The check endpoint compares the installed version against the published version.
+  url.searchParams.set('version', currentVersion);
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), UPDATE_CENTER_NOTES_TIMEOUT_MS);
@@ -478,6 +490,97 @@ const fetchReleaseNotesEnrichment = async (repo: string, version: string): Promi
     };
   } catch {
     return {};
+  }
+};
+
+const RELEASE_HISTORY_PAGE_SIZE = 20;
+
+const fetchReleaseHistory = async (params: UpdateReleaseHistoryRequest): Promise<UpdateReleaseHistoryResult> => {
+  const page = params.page ?? 1;
+  const offset = (page - 1) * RELEASE_HISTORY_PAGE_SIZE;
+  const version = params.version === undefined ? undefined : semver.valid(params.version);
+  const historyError = new Error('Invalid release history request or response');
+  if (
+    (params.version !== undefined && !version) ||
+    !Number.isSafeInteger(page) ||
+    page < 1 ||
+    !Number.isSafeInteger(offset)
+  ) {
+    throw historyError;
+  }
+
+  const baseUrl = await getConfiguredUpdateBaseUrl();
+  if (baseUrl === DEFAULT_UPDATE_BASE_URL) {
+    const repo = resolveRepo();
+    let releases = await fetchGitHubReleases(
+      repo,
+      GITHUB_NOTES_TIMEOUT_MS,
+      version
+        ? `/tags/${encodeURIComponent(`v${version}`)}`
+        : `?per_page=${RELEASE_HISTORY_PAGE_SIZE}&page=${offset / RELEASE_HISTORY_PAGE_SIZE + 1}`
+    );
+    if (version && releases.length === 0) {
+      releases = await fetchGitHubReleases(repo, GITHUB_NOTES_TIMEOUT_MS, `/tags/${encodeURIComponent(version)}`);
+    }
+    return {
+      releases: releases
+        .filter((release) => !release.draft && !release.prerelease && normalizeTagToSemver(release.tag_name))
+        .filter((release) => !version || normalizeTagToSemver(release.tag_name) === version)
+        .map((release) => ({
+          version: normalizeTagToSemver(release.tag_name)!,
+          body: release.body ?? '',
+          publishedAt: release.published_at,
+          status: 'published' as const,
+        }))
+        .toSorted((left, right) => Date.parse(right.publishedAt ?? '') - Date.parse(left.publishedAt ?? '')),
+      hasMore: !version && releases.length === RELEASE_HISTORY_PAGE_SIZE,
+    };
+  }
+
+  // Custom sources keep their own release history; never substitute another source's timeline.
+  const url = new URL('/api/update/releases', `${baseUrl}/`);
+  url.searchParams.set('product', 'aionui');
+  url.searchParams.set('channel', 'stable');
+  url.searchParams.set('limit', String(RELEASE_HISTORY_PAGE_SIZE));
+  url.searchParams.set('offset', String(offset));
+  if (version) url.searchParams.set('version', version);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), UPDATE_CENTER_NOTES_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, {
+      headers: { 'User-Agent': DEFAULT_USER_AGENT },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw historyError;
+    const payload: unknown = await response.json();
+    if (
+      !payload ||
+      typeof payload !== 'object' ||
+      !('releases' in payload) ||
+      !Array.isArray(payload.releases) ||
+      !('hasMore' in payload) ||
+      typeof payload.hasMore !== 'boolean'
+    ) {
+      throw historyError;
+    }
+    const releases: UpdateReleaseNotes[] = [];
+    for (const entry of payload.releases as unknown[]) {
+      if (!entry || typeof entry !== 'object') throw historyError;
+      const { appVersion, releaseNotes, publishedAt, status } = entry as Record<string, unknown>;
+      if (typeof appVersion !== 'string' || !semver.valid(appVersion) || typeof releaseNotes !== 'string') {
+        throw historyError;
+      }
+      if (version && appVersion !== version) throw historyError;
+      releases.push({
+        version: appVersion,
+        body: releaseNotes,
+        publishedAt: typeof publishedAt === 'string' ? publishedAt : undefined,
+        status: status === 'published' || status === 'paused' || status === 'rolled_back' ? status : undefined,
+      });
+    }
+    return { releases, hasMore: payload.hasMore };
+  } finally {
+    clearTimeout(timeoutId);
   }
 };
 
@@ -728,6 +831,15 @@ export function createAutoUpdateStatusBroadcast(): (
 }
 
 export function initUpdateBridge(): void {
+  ipcBridge.update.getReleaseHistory.provider(async (params) => {
+    try {
+      return { success: true, data: await fetchReleaseHistory(params ?? {}) };
+    } catch (err: unknown) {
+      log.warn('[update-history] Release notes request failed:', err);
+      return { success: false, msg: (await getI18n()).t('update.historyLoadFailed') };
+    }
+  });
+
   ipcBridge.update.consumeInstallerLastFailure.provider(
     async (): Promise<{ success: boolean; data: InstallerLastFailureMarker | null; msg?: string }> => {
       try {
@@ -770,7 +882,7 @@ export function initUpdateBridge(): void {
 
         // Prefer the internal update center for intranet deployments. GitHub
         // remains a fallback for the public CDN and older servers.
-        const centerEnrichment = await fetchUpdateCenterReleaseNotes(baseUrl, latest.version);
+        const centerEnrichment = await fetchUpdateCenterReleaseNotes(baseUrl, latest.version, currentSemver);
         const enrichment =
           centerEnrichment.body !== undefined
             ? centerEnrichment

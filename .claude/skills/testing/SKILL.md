@@ -84,10 +84,19 @@ List scenarios most likely to produce bugs. Write those first. Coverage is the o
 
 ### Step 3: Run Tests
 
+Run focused tests for the changed behavior before committing. Reserve the full suite for the final `just push` gate; do not run an identical full suite solely because a commit is about to be created. The workspace order is maintained in [AGENTS.md](../../../../AGENTS.md#提交与推送执行顺序).
+
 ```bash
-bun run test              # Run all tests (REQUIRED before every commit)
-bun run test:coverage     # Check coverage (before opening a PR)
+bun run test -- tests/unit/path/to/changedBehavior.test.ts  # Replace with the relevant test files
+just push                                                # Full checks and tests, then push when authorized
+bun run test:coverage                                     # Check coverage before opening a PR
 ```
+
+After a full-gate failure, diagnose the failing files and rerun relevant tests while fixing them. Retry the full gate once the known failures are resolved. If code, tests, dependencies, or relevant configuration change after a passing run, revalidate affected behavior and run the full gate against the final committed version.
+
+For development outside the push gate, finish implementation and focused fixes before an explicitly needed full run. Do not edit that run's inputs while it is executing. Reuse a passing result when its inputs have not changed; resuming a chat, updating documentation, or packaging an EXE does not itself invalidate it. Record the tested source/input identity and distinguish earlier compiled test binaries from later source changes.
+
+Build and failure-path tests must create an isolated temporary project. Never rename, remove, overwrite, or clean the real checkout's build output, existing installers, installed application, or user data. Before recursive cleanup, verify the absolute target belongs to the test fixture. Workspace requirements and the distinction between testing and the build command's own output are maintained in [AGENTS.md](../../../../AGENTS.md#开发验证与构建产物隔离).
 
 ### Step 4: Verify Coverage
 
@@ -117,15 +126,19 @@ When testing a module, verify:
 
 ## Quick Checklist
 
-Before submitting code:
+Before committing:
 
 - [ ] New features have corresponding test cases
 - [ ] Modified logic has updated tests
-- [ ] `bun run test` passes
+- [ ] Focused tests for the changed behavior pass
 - [ ] Tests describe **behavior**, not implementation
 - [ ] At least one failure path per describe block
 - [ ] New source files are not accidentally excluded by `coverage.exclude`
-- [ ] `bun run test:coverage` meets ≥ 80% target
+
+Before pushing:
+
+- [ ] The final committed version passes the full `just push` gate
+- [ ] Before opening a PR, `bun run test:coverage` meets the ≥ 80% target
 
 ## Common Mistakes
 

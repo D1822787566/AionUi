@@ -79,6 +79,7 @@ type GuidActionRowProps = {
   onFilesUploaded: (paths: string[]) => void;
   /** Backend-machine picker (native dialog / server-fs browse): sent as `local` refs. */
   onFilesPicked: (paths: string[]) => void;
+  promptTemplateButton?: React.ReactNode;
 
   // Model selector node (rendered by parent for the desktop layout)
   modelSelectorNode: React.ReactNode;
@@ -122,6 +123,7 @@ const GuidActionRow: React.FC<GuidActionRowProps> = ({
   files,
   conversation_id,
   onFilesPicked,
+  promptTemplateButton,
   onFilesUploaded,
   modelSelectorNode,
   isGeminiMode,
@@ -612,6 +614,7 @@ const GuidActionRow: React.FC<GuidActionRowProps> = ({
               </span>
             </Dropdown>
           )}
+          {promptTemplateButton}
           {isWebUI && (
             <input
               ref={fileInputRef}

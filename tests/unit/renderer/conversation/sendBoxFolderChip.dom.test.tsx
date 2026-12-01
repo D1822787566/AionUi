@@ -32,6 +32,23 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React, { useRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import type { PromptInsertion } from '@/renderer/components/chat/SendBox/PromptTemplates/usePromptInsertion';
+
+const templateTest = vi.hoisted(() => ({ insertion: undefined as PromptInsertion | undefined }));
+vi.mock('@/renderer/components/chat/SendBox/PromptTemplates/data', () => ({
+  usePromptTemplates: () => ({
+    userId: 'system_default_user',
+    sourceEpoch: 0,
+    usable: () => true,
+    verifyUser: async () => true,
+  }),
+}));
+vi.mock('@/renderer/components/chat/SendBox/PromptTemplates/Trigger', () => ({
+  default: ({ insertion }: { insertion: PromptInsertion }) => {
+    templateTest.insertion = insertion;
+    return null;
+  },
+}));
 
 const CONVERSATION_ID = 'folder-chip-conversation';
 
@@ -213,6 +230,66 @@ const appendToChat = async (item: FileOrFolderItem): Promise<void> => {
 // The chip row (unmatchedSelectedWorkspaceItems) renders arco Tags each with a
 // close button. Count chips by their close buttons to stay resilient to labels.
 const chipCount = (): number => document.querySelectorAll('.arco-tag-close-btn').length;
+
+it('template replacement and undo keep real SendBox file and session references, while manual token deletion still retracts them', async () => {
+  const attached = fileItem('peA', 'main.ts', 'main.ts');
+  const send = vi.fn();
+  let draftFiles: FileSelectionItem[] = [];
+  let draftSessions: Array<{ id: string }> = [];
+  const Controlled = (): React.ReactElement => {
+    const [text, setText] = useState('@main.ts ');
+    const [items, setItems] = useState<FileSelectionItem[]>([attached]);
+    const [sessions, setSessions] = useState<Array<{ id: string }>>([]);
+    draftFiles = items;
+    draftSessions = sessions;
+    return (
+      <SendBox
+        value={text}
+        onChange={setText}
+        onSend={send}
+        selectedWorkspaceItems={items}
+        onSelectedWorkspaceItemsChange={setItems}
+        selectedSessions={sessions}
+        onSelectedSessionsChange={setSessions}
+        crossSessionEnabled
+      />
+    );
+  };
+  render(<Controlled />);
+  await act(async () => {
+    emitter.emit('sendbox.mention.session', { id: 'ref-session', name: '相关会话' }, CONVERSATION_ID);
+  });
+  await waitFor(() => expect(draftSessions).toEqual([{ id: 'ref-session' }]));
+  const textarea = screen.getByRole('textbox') as HTMLTextAreaElement;
+  const original = textarea.value;
+  textarea.setSelectionRange(0, original.length);
+  const choice = {
+    id: 'fixture',
+    key: 'personal:fixture',
+    kind: 'personal' as const,
+    name: '模板',
+    body: '模板正文',
+    tags: [],
+    revision: 1,
+  };
+  await act(async () => {
+    expect(await templateTest.insertion!.insert(choice, templateTest.insertion!.capture())).toBe(true);
+  });
+  expect(textarea.value).toBe('模板正文');
+  expect(draftFiles).toEqual([attached]);
+  expect(draftSessions).toEqual([{ id: 'ref-session' }]);
+  expect(screen.getByText('@@相关会话', { selector: '.arco-tag-content' })).toBeTruthy();
+  expect(send).not.toHaveBeenCalled();
+  expect(fireEvent.keyDown(textarea, { metaKey: true, key: 'z' })).toBe(false);
+  expect(textarea.value).toBe(original);
+  expect(draftFiles).toEqual([attached]);
+  expect(draftSessions).toEqual([{ id: 'ref-session' }]);
+  fireEvent.change(textarea, { target: { value: '手动删除所有引用' } });
+  await waitFor(() => {
+    expect(draftFiles).toEqual([]);
+    expect(draftSessions).toEqual([]);
+  });
+});
 
 describe('SendBox add-folder-to-chat produces a chip', () => {
   it('renders a chip for a file (baseline — never regressed)', async () => {

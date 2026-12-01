@@ -101,6 +101,7 @@ vi.mock('@/renderer/pages/conversation/platforms/aionrs/useAionrsMessage', () =>
 vi.mock('@/renderer/pages/team/hooks/TeamPermissionContext', () => ({ useTeamPermission: () => null }));
 vi.mock('@/renderer/pages/conversation/runtime/useConversationRuntimeView', () => ({
   useConversationRuntimeView: () => ({
+    view: { localStopping: false },
     markSendStarted: vi.fn(),
     markSendAccepted: vi.fn(),
     markSendFailed: vi.fn(),

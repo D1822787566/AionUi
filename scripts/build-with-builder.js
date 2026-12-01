@@ -765,10 +765,16 @@ try {
 
   // 5. Prepare bundled OfficeCLI and aioncore binaries (for packaged runtime usage)
   const { prepareOfficecli, prepareHssf } = require('./prepare-officecli.js');
+  const { prepareFilePrepare } = require('./prepare-file-prepare.js');
   const { prepareAioncore } = require('../packages/shared-scripts/src/prepare-aioncore.js');
   const { resolveAioncoreVersion } = require('./resolveAioncoreVersion.js');
   const projectRoot = path.resolve(__dirname, '..');
   writeGeneratedSentryDsnInclude(projectRoot);
+  prepareFilePrepare({
+    projectRoot,
+    platform: process.platform,
+    arch: targetArch,
+  });
   prepareOfficecli({
     projectRoot,
     platform: process.platform,
