@@ -886,10 +886,10 @@ try {
   } catch (error) {
     const winExePath = path.join(outDir, 'win-unpacked', 'AionUi.exe');
     const firstError = formatExecError(error);
-    const canRetryWithoutExecutableEdit =
+    const canRetryWithoutSigning =
       process.platform === 'win32' && isWindowsBuild && process.env.CI !== 'true' && fs.existsSync(winExePath);
 
-    if (!canRetryWithoutExecutableEdit) {
+    if (!canRetryWithoutSigning) {
       throw error;
     }
 
@@ -904,18 +904,18 @@ try {
           .join('\n')
       );
     }
-    console.log('   Retrying local build with win.signAndEditExecutable=false...');
-    console.log('   This fallback is intended for transient rcedit / file-lock failures on developer machines.');
+    console.log('   Retrying local build with win.signExecutable=false...');
+    console.log('   Icon and version resource editing remains enabled during this retry.');
     killWindowsProcesses(['AionUi.exe', 'electron.exe']);
     cleanupWindowsPackOutput();
 
     try {
-      buildWithDmgRetry(`${builderCommand} --config.win.signAndEditExecutable=false`, targetArch);
+      buildWithDmgRetry(`${builderCommand} --config.win.signExecutable=false`, targetArch);
     } catch (retryError) {
       const retryFailure = formatExecError(retryError);
       throw new Error(
         [
-          'Windows local retry with win.signAndEditExecutable=false also failed.',
+          'Windows local retry with win.signExecutable=false also failed.',
           'First failure:',
           firstError || String(error),
           'Retry failure:',

@@ -66,6 +66,13 @@ function createBuildFixture(tempDir: string): string {
 }
 
 describe('build-with-builder', () => {
+  it('keeps Windows icon and version editing enabled in fast builds', () => {
+    const { scripts } = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8'));
+
+    expect(scripts['build-win:x64:fast']).toContain('--config.win.signExecutable=false');
+    expect(scripts['build-win:x64:fast']).not.toContain('--config.win.signAndEditExecutable=false');
+  });
+
   it('rejects skip-vite when renderer output is only a source html shell', () => {
     const tempDir = mkdtempSync(join(tmpdir(), 'aionui-build-skip-vite-test-'));
     const fixtureRoot = createBuildFixture(tempDir);
@@ -271,20 +278,29 @@ childProcess.execSync = function mockedExecSync(command) {
     {
       args: ['x64', '--win', '--x64'],
       expectedArch: 'x64',
+      retryUnsigned: false,
     },
     {
       args: ['arm64', '--win', '--arm64'],
       expectedArch: 'arm64',
+      retryUnsigned: false,
     },
     {
       args: ['auto', '--mac', '--x64'],
       expectedArch: 'x64',
+      retryUnsigned: false,
     },
-  ])('prepares bundled AionCore for $expectedArch with args $args', ({ args, expectedArch }) => {
+    {
+      args: ['x64', '--win', '--x64'],
+      expectedArch: 'x64',
+      retryUnsigned: true,
+    },
+  ])('bundles AionCore for $expectedArch, retry=$retryUnsigned', ({ args, expectedArch, retryUnsigned }) => {
     const tempDir = mkdtempSync(join(tmpdir(), 'aionui-build-test-'));
     const fixtureRoot = createBuildFixture(tempDir);
     const hookPath = join(tempDir, 'hook.cjs');
     const callsPath = join(tempDir, 'prepare-calls.json');
+    const builderCallsPath = join(tempDir, 'builder-calls.json');
 
     writeFileSync(
       hookPath,
@@ -337,6 +353,16 @@ function ensurePlaceholder(relativePath) {
 
 childProcess.execSync = function mockedExecSync(command) {
   const commandText = String(command);
+  if (commandText.includes('electron-builder --config')) {
+    ensurePlaceholder('out/win-unpacked/AionUi.exe');
+    const filename = process.env.AIONUI_BUILDER_COMMANDS_FILE;
+    const calls = fs.existsSync(filename) ? JSON.parse(fs.readFileSync(filename, 'utf8')) : [];
+    calls.push(commandText);
+    fs.writeFileSync(filename, JSON.stringify(calls));
+    if (process.env.AIONUI_TEST_RETRY_SIGNING === '1' && calls.length === 1) {
+      throw new Error('rcedit.exe failed: transient file lock');
+    }
+  }
   if (commandText.includes('electron-vite build')) {
     ensurePlaceholder('out/main/index.js');
     ensurePlaceholder('out/preload/index.js');
@@ -359,7 +385,10 @@ childProcess.execSync = function mockedExecSync(command) {
         encoding: 'utf8',
         env: {
           ...process.env,
+          CI: 'false',
           AIONUI_PREPARE_CALLS_FILE: callsPath,
+          AIONUI_BUILDER_COMMANDS_FILE: builderCallsPath,
+          AIONUI_TEST_RETRY_SIGNING: retryUnsigned ? '1' : '0',
           NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require=${hookPath}`].filter(Boolean).join(' '),
         },
       });
@@ -379,6 +408,12 @@ childProcess.execSync = function mockedExecSync(command) {
       const calls = JSON.parse(readFileSync(callsPath, 'utf8')) as Array<{ arch?: string } | null>;
       expect(calls).toContainEqual(expect.objectContaining({ arch: expectedArch }));
       expect(calls).toContainEqual(expect.objectContaining({ tool: 'file.prepare', arch: expectedArch }));
+      const builderCalls = JSON.parse(readFileSync(builderCallsPath, 'utf8')) as string[];
+      expect(builderCalls).toHaveLength(retryUnsigned ? 2 : 1);
+      expect(builderCalls.every((command) => !command.includes('signAndEditExecutable=false'))).toBe(true);
+      if (retryUnsigned) {
+        expect(builderCalls[1]).toContain('--config.win.signExecutable=false');
+      }
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
