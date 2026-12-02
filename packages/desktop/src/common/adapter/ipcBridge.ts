@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { CapabilityMention, CapabilityReceipt } from '@/common/chat/slash/capabilities';
+import { toApiCapabilityMentions } from '@/common/chat/slash/capabilities';
 /**
  * IPC Bridge → HTTP/WS adapter.
  *
@@ -361,6 +363,16 @@ export const conversation = {
     ),
     fromApiConversation
   ),
+  getCapabilities: httpGet<ConversationCapabilities, { conversation_id: string }>(
+    (p) => `/api/conversations/${p.conversation_id}/capabilities`
+  ),
+  updateCapabilities: httpPut<
+    ConversationCapabilities,
+    { conversation_id: string; expected_revision: number; skill_ids?: string[]; mcp_ids?: string[] }
+  >(
+    (p) => `/api/conversations/${p.conversation_id}/capabilities`,
+    ({ expected_revision, skill_ids, mcp_ids }) => ({ expected_revision, skill_ids, mcp_ids })
+  ),
   ensureRuntime: httpPost<EnsureConversationRuntimeResponse, { conversation_id: string }>(
     (p) => `/api/conversations/${p.conversation_id}/runtime/ensure`,
     () => undefined
@@ -389,19 +401,31 @@ export const conversation = {
     () => undefined
   ),
   activeCount: httpGet<{ count: number }>('/api/conversations/active-count'),
-  sendMessage: httpPost<ISendMessageResult, ISendMessageParams>(
-    (p) => `/api/conversations/${p.conversation_id}/messages`,
-    (p) => ({
-      content: p.input,
-      files: p.files,
-      // `@@` session references. Omitting this silently breaks the feature end
-      // to end: the backend's send-boundary resolver would always see an empty
-      // list and neither side would report an error.
-      sessions: p.sessions,
-      loading_id: p.loading_id,
-      inject_skills: p.inject_skills,
-    })
-  ),
+  sendMessage: {
+    provider: () => {},
+    invoke: async (p: ISendMessageParams): Promise<ISendMessageResult> => {
+      if (p.capabilityMentions?.length) {
+        const state = await httpGet<ConversationCapabilities>(
+          `/api/conversations/${encodeURIComponent(p.conversation_id)}/capabilities`
+        ).invoke();
+        if (!state.supports_turn_selection) throw new Error('CAPABILITY_UNSUPPORTED');
+      }
+      return httpPost<ISendMessageResult, ISendMessageParams>(
+        (p) => `/api/conversations/${p.conversation_id}/messages`,
+        (p) => ({
+          content: p.input,
+          files: p.files,
+          // `@@` session references. Omitting this silently breaks the feature end
+          // to end: the backend's send-boundary resolver would always see an empty
+          // list and neither side would report an error.
+          sessions: p.sessions,
+          loading_id: p.loading_id,
+          inject_skills: p.inject_skills,
+          capability_mentions: p.capabilityMentions ? toApiCapabilityMentions(p.capabilityMentions) : undefined,
+        })
+      ).invoke(p);
+    },
+  },
   getSlashCommands: httpGet<AcpSlashCommandApiItem[], { conversation_id: string }>(
     (p) => `/api/conversations/${p.conversation_id}/slash-commands`
   ),
@@ -455,6 +479,9 @@ export const conversation = {
     (p) =>
       `/api/conversations/${encodeURIComponent(p.conversation_id)}/subagents/${encodeURIComponent(p.child_run_id)}/entries?limit=100${p.after !== undefined ? `&after=${p.after}` : ''}`
   ),
+  capabilitiesChanged: wsEmitter<{ conversation_id: string; msg_id: string; capability_mentions: CapabilityReceipt[] }>(
+    'message.capabilitiesChanged'
+  ),
   userCreated: wsEmitter<{
     conversation_id: string;
     msg_id: string;
@@ -464,6 +491,7 @@ export const conversation = {
      * what the message list keys on. */
     client_msg_id?: string;
     content: string;
+    capability_mentions?: CapabilityReceipt[];
     position: 'right';
     /** 'pending' for a message delivered mid-turn that the agent hasn't
      * consumed yet (see `message.statusChanged`); 'finish' otherwise. */
@@ -2134,6 +2162,7 @@ interface ISendMessageParams {
   files?: ChatFileRef[];
   loading_id?: string;
   inject_skills?: string[];
+  capabilityMentions?: CapabilityMention[];
   /** Conversations the user referenced with `@@`. Ids only — the backend
    *  resolves the (mutable) name from the id. */
   sessions?: SessionRef[];
@@ -2875,4 +2904,14 @@ export const sidebar = {
   deleteArchivedProject: httpDelete<import('@/common/types/sidebar').ArchiveDeleteResult, { project_id: string }>(
     (p) => `/api/sidebar/archived/project/${encodeURIComponent(p.project_id)}`
   ),
+};
+
+export type ConversationCapabilities = {
+  revision: number;
+  skill_ids: string[];
+  mcp_ids: string[];
+  mcp_statuses: import('@/common/config/storage').IConversationMcpStatus[];
+  supports_session_update: boolean;
+  supports_turn_selection: boolean;
+  unsupported_reason?: string;
 };

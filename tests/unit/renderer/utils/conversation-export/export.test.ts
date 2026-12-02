@@ -8,6 +8,43 @@ import {
 } from '@/renderer/utils/chat/conversationExport';
 
 describe('buildConversationDiagnosticExport', () => {
+  it('exports the persisted capability selection and call receipts without converting them to current settings', () => {
+    const receipts = [
+      {
+        kind: 'mcp',
+        key: 'server-id',
+        name: 'Historical name',
+        start: 0,
+        end: 22,
+        temporary: true,
+        status: 'used',
+        calls: [
+          { tool: 'lookup', status: 'failed' },
+          { tool: 'lookup', status: 'used' },
+        ],
+      },
+    ];
+    const conversation = {
+      id: 'ccs',
+      name: 'CCS',
+      type: 'aionrs',
+      extra: { skills: [] },
+    } as unknown as TChatConversation;
+    const messages = [
+      {
+        id: 'user-message',
+        msg_id: 'user-message',
+        conversation_id: 'ccs',
+        type: 'text',
+        position: 'right',
+        content: { content: '[MCP · Historical name ×]', capability_mentions: receipts },
+      },
+    ] as TMessage[];
+    const exported = buildConversationDiagnosticExport(conversation, messages);
+    expect(exported.persistedMessages[0].content).toEqual(messages[0].content);
+    expect(formatConversationDiagnosticMarkdown(exported)).toContain('Historical name');
+    expect(exported.conversation.savedSkills).toEqual([]);
+  });
   it('keeps original tool data supplied by the compaction audit', () => {
     const conversation = { id: 'conversation-1', name: 'Audit test', type: 'aionrs' } as unknown as TChatConversation;
     const messages = [

@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { CapabilityReceipt } from '@/common/chat/slash/capabilities';
+import { isCapabilityReceipt } from '@/common/chat/slash/capabilities';
 import type { AcpPermissionRequest, PlanUpdate, ToolCallUpdate } from '@/common/types/platform/acpTypes';
 import type { AcpAvailableCommand } from '@/common/chat/slash/types';
 import type { IResponseMessage } from '../adapter/ipcBridge';
@@ -130,6 +132,7 @@ export type IMessageText = IMessage<
     /** Backend explicitly replaced the accumulated text for this msg_id. */
     replace?: boolean;
     cronMeta?: CronMessageMeta;
+    capability_mentions?: CapabilityReceipt[];
     teammateMessage?: boolean;
     senderName?: string;
     senderAgentType?: string;
@@ -458,6 +461,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 type RawTextMessageContent = {
+  capability_mentions?: unknown;
   content?: unknown;
   replace?: unknown;
   cronMeta?: unknown;
@@ -516,6 +520,9 @@ const normalizeTextMessageContentObject = (
 
   return {
     content,
+    ...(Array.isArray(data.capability_mentions)
+      ? { capability_mentions: data.capability_mentions.filter(isCapabilityReceipt) }
+      : {}),
     ...(replace ? { replace: true } : {}),
     ...(cronMeta ? { cronMeta } : {}),
     ...(teammateMessage ? { teammateMessage: true } : {}),

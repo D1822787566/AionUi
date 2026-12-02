@@ -707,3 +707,25 @@ span:has(.send-button-custom) {
   border-radius: 50% !important;
   box-shadow: none !important;
 }
+
+/* The textarea remains the editor; capability close controls sit above it. */
+.sendbox-highlight-layer {
+  z-index: 2;
+}
+.sendbox-capability-token {
+  background: var(--color-primary-light-1);
+  border-radius: 4px;
+}
+.sendbox-capability-remove.arco-btn {
+  pointer-events: auto;
+  display: inline;
+  font: inherit;
+  line-height: inherit;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  vertical-align: baseline;
+}

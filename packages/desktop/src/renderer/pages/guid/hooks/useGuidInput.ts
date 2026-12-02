@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { reconcileCapabilityMentions, type CapabilityMention } from '@/common/chat/slash/capabilities';
 import { type ChatFileRef, chatFileRefPath, localFileRef, uploadFileRef } from '@/common/types/chatFile';
 import { useDragUpload } from '@/renderer/hooks/file/useDragUpload';
 import { usePasteService } from '@/renderer/hooks/file/usePasteService';
@@ -11,7 +12,9 @@ import { allSupportedExts, type FileMetadata } from '@/renderer/services/FileSer
 import { measureCaretTop, scrollCaretToLastLine } from '../utils/caretUtils';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-let savedDraft: { id: string; input: string; files: ChatFileRef[]; dir: string } | undefined;
+let savedDraft:
+  | { id: string; input: string; files: ChatFileRef[]; dir: string; capabilities?: CapabilityMention[] }
+  | undefined;
 let draftEpoch = 0;
 /** A library "use" navigation resumes the existing home draft and upload owner. */
 export const getPreservedGuidDraftId = (): string | undefined => savedDraft?.id;
@@ -22,6 +25,8 @@ export const clearGuidDraft = (): void => {
 
 export type GuidInputResult = {
   input: string;
+  capabilities: CapabilityMention[];
+  setCapabilities: React.Dispatch<React.SetStateAction<CapabilityMention[]>>;
   setInput: React.Dispatch<React.SetStateAction<string>>;
   files: ChatFileRef[];
   setFiles: React.Dispatch<React.SetStateAction<ChatFileRef[]>>;
@@ -55,11 +60,24 @@ export const useGuidInput = ({ locationState, conversation_id }: UseGuidInputOpt
   const preserved = locationState?.preservePrefillDraft && savedDraft?.id === conversation_id ? savedDraft : undefined;
   const epoch = useRef(draftEpoch);
   const [input, setInput] = useState(preserved?.input ?? '');
+  const [capabilities, setCapabilities] = useState<CapabilityMention[]>(preserved?.capabilities ?? []);
+  const previousInput = useRef(input);
+  useLayoutEffect(() => {
+    if (previousInput.current !== input) {
+      const previous = previousInput.current;
+      previousInput.current = input;
+      setCapabilities((mentions) =>
+        mentions.every((m) => input.slice(m.start, m.end) === `[${m.kind === 'skill' ? 'Skill' : 'MCP'} · ${m.name} ×]`)
+          ? mentions
+          : reconcileCapabilityMentions(previous, input, mentions)
+      );
+    }
+  }, [input]);
   const [files, setFiles] = useState<ChatFileRef[]>(preserved?.files ?? []);
   const [dir, setDir] = useState<string>(preserved?.dir ?? '');
   useLayoutEffect(() => {
-    if (epoch.current === draftEpoch) savedDraft = { id: conversation_id, input, files, dir };
-  }, [conversation_id, input, files, dir]);
+    if (epoch.current === draftEpoch) savedDraft = { id: conversation_id, input, files, dir, capabilities };
+  }, [conversation_id, input, files, dir, capabilities]);
   const [isInputFocused, setIsInputFocused] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -139,6 +157,8 @@ export const useGuidInput = ({ locationState, conversation_id }: UseGuidInputOpt
 
   return {
     input,
+    capabilities,
+    setCapabilities,
     setInput,
     files,
     setFiles,

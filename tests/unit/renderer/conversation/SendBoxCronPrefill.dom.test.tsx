@@ -4,7 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { SWRConfig } from 'swr';
+import { capabilityToken, type CapabilityMention } from '@/common/chat/slash/capabilities';
+import GuidInputCard from '@/renderer/pages/guid/components/GuidInputCard';
+import CapabilityPicker from '@/renderer/components/chat/SendBox/CapabilityPicker';
+import { ipcBridge } from '@/common';
+import { Message } from '@arco-design/web-react';
 import React, { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -21,8 +27,28 @@ vi.mock('react-i18next', () => ({
 vi.mock('@/common', () => ({
   ipcBridge: {
     fs: {
-      listAvailableSkills: { invoke: vi.fn().mockResolvedValue([]) },
+      listAvailableSkills: { invoke: vi.fn().mockResolvedValue([{ name: 'report', description: '整理报告' }]) },
       listWorkspaceFiles: { invoke: vi.fn().mockResolvedValue([]) },
+    },
+    mcpService: {
+      listServers: {
+        invoke: vi
+          .fn()
+          .mockResolvedValue([{ id: 'report-server', name: 'report', description: '查询进展', enabled: true }]),
+      },
+    },
+    conversation: {
+      updateCapabilities: { invoke: vi.fn() },
+      getCapabilities: {
+        invoke: vi.fn().mockResolvedValue({
+          revision: 0,
+          skill_ids: [],
+          mcp_ids: [],
+          mcp_statuses: [],
+          supports_session_update: true,
+          supports_turn_selection: true,
+        }),
+      },
     },
   },
 }));
@@ -122,6 +148,7 @@ vi.mock('@/renderer/utils/emitter', () => ({
 vi.mock('@/renderer/components/chat/BtwOverlay', () => ({ default: () => null }));
 vi.mock('@/renderer/components/chat/SpeechInputButton', () => ({ default: () => null }));
 vi.mock('@/renderer/components/media/UploadProgressBar', () => ({ default: () => null }));
+vi.mock('@/renderer/pages/guid/components/GuidWorkspaceFootnote', () => ({ default: () => null }));
 
 import SendBox from '@/renderer/components/chat/SendBox';
 import { requestConversationSendBoxPrefill } from '@/renderer/hooks/chat/useSendBoxDraft';
@@ -130,6 +157,234 @@ const SendBoxHarness = () => {
   const [value, setValue] = useState('Existing draft');
   return <SendBox value={value} onChange={setValue} onSend={vi.fn().mockResolvedValue(undefined)} />;
 };
+
+const CapabilityHarness = ({
+  onSend = vi.fn().mockResolvedValue(undefined),
+}: {
+  onSend?: (input: string, capabilities?: CapabilityMention[]) => Promise<void>;
+}) => {
+  const [input, setInput] = useState('🙂 前文 /rep 后文');
+  const [capabilities, setCapabilities] = useState<CapabilityMention[]>([]);
+  return (
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <SendBox
+        value={input}
+        onChange={setInput}
+        selectedCapabilities={capabilities}
+        onSelectedCapabilitiesChange={setCapabilities}
+        onSend={onSend}
+      />
+    </SWRConfig>
+  );
+};
+
+async function selectCapability(kind: 'Skill' | 'MCP') {
+  const textarea = screen.getByTestId('sendbox-input') as HTMLTextAreaElement;
+  const caret = textarea.value.indexOf('/rep') + 4;
+  textarea.focus();
+  textarea.setSelectionRange(caret, caret);
+  fireEvent.keyUp(textarea, { key: 'ArrowRight' });
+  const options = await screen.findAllByRole('option');
+  fireEvent.click(options.find((option) => option.textContent?.includes(kind))!);
+  await waitFor(() => expect(textarea.value).toContain(`[${kind} · report ×]`));
+  return textarea;
+}
+
+describe('SendBox structured capability interaction', () => {
+  it('saves an explicit empty selection only after backend confirmation, allowing removed capabilities to be unchecked', async () => {
+    const onSaved = vi.fn();
+    const onClose = vi.fn();
+    const state = {
+      revision: 4,
+      skill_ids: ['removed-skill'],
+      mcp_ids: [],
+      mcp_statuses: [],
+      supports_session_update: true,
+      supports_turn_selection: true,
+    };
+    vi.mocked(ipcBridge.conversation.updateCapabilities.invoke).mockResolvedValue({
+      ...state,
+      revision: 5,
+      skill_ids: [],
+    });
+    render(
+      <CapabilityPicker
+        scope='session'
+        conversationId='picker-conversation'
+        capabilities={state}
+        commands={[]}
+        onSelect={vi.fn()}
+        onSaved={onSaved}
+        onClose={onClose}
+      />
+    );
+    fireEvent.click(await screen.findByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ revision: 5, skill_ids: [] })));
+    expect(ipcBridge.conversation.updateCapabilities.invoke).toHaveBeenCalledWith({
+      conversation_id: 'picker-conversation',
+      expected_revision: 4,
+      skill_ids: [],
+      mcp_ids: [],
+    });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+  it('keeps the picker selection open after a failed save', async () => {
+    const toast = vi.spyOn(Message, 'error').mockImplementation(() => ({}) as never);
+    const onSaved = vi.fn();
+    const onClose = vi.fn();
+    vi.mocked(ipcBridge.conversation.updateCapabilities.invoke).mockRejectedValue(
+      new Error('CAPABILITY_REVISION_CONFLICT')
+    );
+    render(
+      <CapabilityPicker
+        scope='session'
+        conversationId='picker-conversation'
+        capabilities={{
+          revision: 4,
+          skill_ids: ['removed-skill'],
+          mcp_ids: [],
+          mcp_statuses: [],
+          supports_session_update: true,
+          supports_turn_selection: true,
+        }}
+        commands={[]}
+        onSelect={vi.fn()}
+        onSaved={onSaved}
+        onClose={onClose}
+      />
+    );
+    fireEvent.click(await screen.findByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'common.save' })).not.toHaveClass('arco-btn-loading')
+    );
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith('CAPABILITY_REVISION_CONFLICT');
+    toast.mockRestore();
+  });
+  it('shows unsupported backends without an actionable save button', () => {
+    render(
+      <CapabilityPicker
+        scope='session'
+        capabilities={{
+          revision: 0,
+          skill_ids: [],
+          mcp_ids: [],
+          mcp_statuses: [],
+          supports_session_update: false,
+          supports_turn_selection: false,
+        }}
+        commands={[]}
+        onSelect={vi.fn()}
+        onSaved={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByText('conversation.capabilities.unsupported')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'common.save' })).toBeDisabled();
+  });
+  it('selects at the caret without replacing surrounding text or executing, and deletes/undoes a label', async () => {
+    layoutState.isMobile = false;
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(<CapabilityHarness onSend={onSend} />);
+    const textarea = await selectCapability('Skill');
+    expect(textarea.value).toBe('🙂 前文 [Skill · report ×] 后文');
+    expect(onSend).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'conversation.capabilities.remove' }));
+    await waitFor(() => expect(textarea.value).toBe('🙂 前文  后文'));
+    fireEvent.keyDown(textarea, { key: 'z', ctrlKey: true });
+    expect(textarea.value).toBe('🙂 前文 [Skill · report ×] 后文');
+    fireEvent.keyDown(textarea, { key: 'y', ctrlKey: true });
+    expect(textarea.value).toBe('🙂 前文  后文');
+  });
+  it('passes the selected Skill and same-name MCP identities with their own UTF-16 ranges', async () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(<CapabilityHarness onSend={onSend} />);
+    const textarea = await selectCapability('Skill');
+    fireEvent.change(textarea, { target: { value: textarea.value + ' /rep' } });
+    await selectCapability('MCP');
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    await waitFor(() => expect(onSend).toHaveBeenCalledOnce());
+    expect(onSend.mock.calls[0][1]).toMatchObject([
+      { kind: 'skill', key: 'report', start: 6, end: 24 },
+      { kind: 'mcp', key: 'report-server' },
+    ]);
+    expect(onSend.mock.calls[0][0]).toBe('🙂 前文 [Skill · report ×] 后文 [MCP · report ×]');
+  });
+  it('keeps the selected text and label after an HTTP send failure', async () => {
+    const onSend = vi.fn().mockRejectedValue(new Error('CAPABILITY_UNAVAILABLE'));
+    render(<CapabilityHarness onSend={onSend} />);
+    const textarea = await selectCapability('Skill');
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    await waitFor(() => expect(onSend).toHaveBeenCalledOnce());
+    await waitFor(() => expect(textarea.value).toBe('🙂 前文 [Skill · report ×] 后文'));
+    expect(screen.getByRole('button', { name: 'conversation.capabilities.remove' })).toBeInTheDocument();
+  });
+  it('does not select or send during composition, and Esc only dismisses the menu', async () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(<CapabilityHarness onSend={onSend} />);
+    const textarea = screen.getByTestId('sendbox-input') as HTMLTextAreaElement;
+    textarea.focus();
+    textarea.setSelectionRange(10, 10);
+    fireEvent.keyUp(textarea, { key: 'ArrowRight' });
+    await screen.findAllByRole('option');
+    fireEvent.compositionStart(textarea);
+    fireEvent.keyDown(textarea, { key: 'Enter', isComposing: true, keyCode: 229 });
+    expect(onSend).not.toHaveBeenCalled();
+    expect(textarea.value).toBe('🙂 前文 /rep 后文');
+    fireEvent.compositionEnd(textarea);
+    await screen.findAllByRole('option');
+    fireEvent.keyDown(textarea, { key: 'Escape' });
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    expect(textarea.value).toBe('🙂 前文 /rep 后文');
+  });
+});
+
+it('renders removable inline capabilities on the new-conversation input and restores them with undo', async () => {
+  const initial = capabilityToken({ kind: 'skill', name: 'report' });
+  const GuidHarness = () => {
+    const [input, setInput] = useState(`前文 ${initial} 后文`);
+    const [capabilities, setCapabilities] = useState<CapabilityMention[]>([
+      { kind: 'skill', key: 'report', name: 'report', start: 3, end: 21 },
+    ]);
+    return (
+      <GuidInputCard
+        draftId='ccs-guid'
+        input={input}
+        onInputChange={setInput}
+        capabilities={capabilities}
+        onCapabilitiesChange={setCapabilities}
+        onKeyDown={vi.fn()}
+        onPaste={vi.fn()}
+        onFocus={vi.fn()}
+        onBlur={vi.fn()}
+        placeholder=''
+        isInputActive={false}
+        isFileDragging={false}
+        activeBorderColor=''
+        inactiveBorderColor=''
+        activeShadow=''
+        dragHandlers={{}}
+        files={[]}
+        onRemoveFile={vi.fn()}
+        actionRow={() => null}
+        workspaceDir=''
+        onSelectWorkspace={vi.fn()}
+        onClearWorkspace={vi.fn()}
+      />
+    );
+  };
+  render(<GuidHarness />);
+  const textarea = screen.getByTestId('guid-input') as HTMLTextAreaElement;
+  const remove = screen.getByRole('button', { name: 'conversation.capabilities.remove' });
+  expect(remove.parentElement?.textContent).toBe(initial);
+  fireEvent.click(remove);
+  await waitFor(() => expect(textarea.value).toBe('前文  后文'));
+  fireEvent.keyDown(textarea, { key: 'z', ctrlKey: true });
+  expect(textarea.value).toBe(`前文 ${initial} 后文`);
+});
 
 describe('SendBox scheduled-task prefill', () => {
   it.each([false, true])('places the workspace entry after Draft box when multiline=%s', (multiline) => {

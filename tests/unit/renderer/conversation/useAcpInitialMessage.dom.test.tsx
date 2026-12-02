@@ -41,6 +41,30 @@ vi.mock('react-i18next', () => ({
 }));
 
 describe('useAcpInitialMessage', () => {
+  it('restores first-message capability references and source-tagged files after a rejected send', async () => {
+    const capabilities = [{ kind: 'skill', key: 'report', name: 'report', start: 0, end: 18 }];
+    const files = [{ kind: 'local', path: 'D:/fixture/report.txt' }];
+    sessionStorage.setItem(
+      'acp_initial_message_conv-ccs',
+      JSON.stringify({ input: '[Skill · report ×] use it', files, capabilityMentions: capabilities })
+    );
+    sendMessageInvokeMock.mockRejectedValue(new Error('CAPABILITY_UNSUPPORTED'));
+    const restoreDraft = vi.fn();
+    renderHook(() =>
+      useAcpInitialMessage({
+        conversation_id: 'conv-ccs',
+        backend: 'claude',
+        setAiProcessing: vi.fn(),
+        resetState: vi.fn(),
+        checkAndUpdateTitle: vi.fn(),
+        addOrUpdateMessage: vi.fn(),
+        restoreDraft,
+      })
+    );
+    await waitFor(() => expect(restoreDraft).toHaveBeenCalledWith('[Skill · report ×] use it', files, capabilities));
+    expect(sendMessageInvokeMock).toHaveBeenCalledWith(expect.objectContaining({ capabilityMentions: capabilities }));
+    expect(sessionStorage.getItem('acp_initial_message_conv-ccs')).toBeNull();
+  });
   beforeEach(() => {
     sessionStorage.clear();
     vi.clearAllMocks();

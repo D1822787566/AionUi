@@ -959,5 +959,26 @@
       "PROMPT_SYNC_TIMEOUT": "Eşitleme zaman aşımına uğradı. Son geçerli önbellek korundu.",
       "PLATFORM_UNAVAILABLE": "Platform geçici olarak kullanılamıyor. Son geçerli önbellek korundu."
     }
+  },
+  "capabilities": {
+    "session": "Sohbet yetenekleri",
+    "message": "Bu mesajda kullan",
+    "temporary": "Yalnızca bu mesaj için geçici",
+    "search": "Skill veya MCP ara",
+    "directoryFailed": "Yetenek listesi yüklenemedi. Tekrar deneyin.",
+    "unsupported": "Bu arka uç, sohbet içinde veya tur bazında yetenek değişikliklerini henüz desteklemiyor. Mevcut seçim korunur.",
+    "busy": "Yetenekleri kaydetmeden önce mevcut görevi tamamlayın.",
+    "saveFailed": "Yetenekler kaydedilemedi.",
+    "remove": "{{name}} kaldır",
+    "otherCommands": "Diğer komutlar",
+    "labelChanged": "Bir yetenek etiketi değiştirildi. Yeteneği yeniden seçin.",
+    "status": {
+      "prepared": "Hazırlandı",
+      "loaded": "Yüklendi",
+      "used": "Kullanıldı",
+      "not_used": "Kullanılmadı",
+      "failed": "Başarısız"
+    },
+    "unavailable": "Şu anda kullanılamıyor. Sohbetten kaldırmak için seçimi kaldırın."
   }
 }

@@ -958,5 +958,26 @@
       "PROMPT_SYNC_TIMEOUT": "La sincronización agotó el tiempo de espera. Se conservó la última caché válida.",
       "PLATFORM_UNAVAILABLE": "La plataforma no está disponible temporalmente. Se conservó la última caché válida."
     }
+  },
+  "capabilities": {
+    "session": "Capacidades de la conversación",
+    "message": "Usar en este mensaje",
+    "temporary": "Solo para este mensaje",
+    "search": "Buscar Skill o MCP",
+    "directoryFailed": "No se pudo cargar el catálogo de capacidades. Inténtalo de nuevo.",
+    "unsupported": "Este backend aún no admite cambios de capacidades dentro de una conversación o turno. La selección actual se conserva.",
+    "busy": "Finaliza la tarea actual antes de guardar las capacidades.",
+    "saveFailed": "No se pudieron guardar las capacidades.",
+    "remove": "Quitar {{name}}",
+    "otherCommands": "Otros comandos",
+    "labelChanged": "Se modificó una etiqueta de capacidad. Vuelve a seleccionar la capacidad.",
+    "status": {
+      "prepared": "Preparado",
+      "loaded": "Cargado",
+      "used": "Utilizado",
+      "not_used": "No utilizado",
+      "failed": "Fallido"
+    },
+    "unavailable": "No disponible actualmente. Desmárcalo para quitarlo de esta conversación."
   }
 }

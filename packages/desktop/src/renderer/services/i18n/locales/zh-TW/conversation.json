@@ -957,5 +957,26 @@
       "PROMPT_SYNC_TIMEOUT": "同步超時，上次有效快取已保留。",
       "PLATFORM_UNAVAILABLE": "平台暫時不可用，上次有效快取已保留。"
     }
+  },
+  "capabilities": {
+    "session": "會話可用能力",
+    "message": "本則指定使用",
+    "temporary": "本則暫時啟用",
+    "search": "搜尋 Skill 或 MCP",
+    "directoryFailed": "能力目錄讀取失敗，請重試後再選擇。",
+    "unsupported": "目前後端尚未驗證會話內或單回合能力更新，現有設定保持不變。",
+    "busy": "請等待目前任務結束後再儲存會話能力。",
+    "saveFailed": "會話能力儲存失敗。",
+    "remove": "移除 {{name}}",
+    "status": {
+      "prepared": "已準備",
+      "loaded": "已載入",
+      "used": "已呼叫",
+      "not_used": "未呼叫",
+      "failed": "失敗"
+    },
+    "otherCommands": "其他命令",
+    "labelChanged": "能力標籤已變動，請重新選擇要指定的能力。",
+    "unavailable": "能力目前不可用；取消勾選可從會話中移除。"
   }
 }

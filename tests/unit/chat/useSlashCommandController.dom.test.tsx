@@ -15,6 +15,38 @@ const COMMANDS: SlashCommandItem[] = [
   { name: 'greet', description: 'a builtin action', kind: 'builtin', source: 'builtin' },
 ];
 
+it('uses the live caret fragment without executing stale native candidates or discarding the live text', () => {
+  const onSelectCapability = vi.fn();
+  const onExecuteBuiltin = vi.fn();
+  const capability: SlashCommandItem = {
+    name: 'report',
+    description: '报告',
+    kind: 'template',
+    source: 'skill',
+    capability: { kind: 'skill', key: 'report' },
+  };
+  const { result } = renderHook(() =>
+    useSlashCommandController({
+      input: '/',
+      caretPosition: 1,
+      commands: [{ name: 'report', description: 'native', kind: 'builtin', source: 'builtin' }, capability],
+      onSelectCapability,
+      onExecuteBuiltin,
+    })
+  );
+  const text = '前文 /rep 后文';
+  const event = {
+    key: 'Enter',
+    preventDefault: vi.fn(),
+    currentTarget: { value: text, selectionStart: 7 },
+  } as unknown as ReactKeyboardEvent;
+  act(() => {
+    result.current.onKeyDown(event);
+  });
+  expect(onExecuteBuiltin).not.toHaveBeenCalled();
+  expect(onSelectCapability).toHaveBeenCalledWith(capability, { start: 3, end: 7, query: 'rep' }, text);
+});
+
 function makeKey(key: string, shiftKey = false, currentTargetValue?: string) {
   const preventDefault = vi.fn();
   // Omit currentTarget entirely unless a live value is supplied, so the hook

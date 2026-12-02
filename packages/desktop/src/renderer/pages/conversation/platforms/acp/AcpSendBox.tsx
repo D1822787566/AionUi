@@ -1,3 +1,4 @@
+import type { CapabilityMention } from '@/common/chat/slash/capabilities';
 import { ipcBridge } from '@/common';
 import type { IConversationMcpStatus } from '@/common/config/storage';
 import { isBackendHttpError } from '@/common/adapter/httpBridge';
@@ -78,6 +79,13 @@ const useSendBoxDraft = (conversation_id: string) => {
   const atPath = data?.atPath ?? EMPTY_AT_PATH;
   const uploadFile = data?.uploadFile ?? EMPTY_UPLOAD_FILES;
   const content = data?.content ?? '';
+  const capabilityMentions = data?.capabilityMentions ?? [];
+  const setCapabilityMentions = useCallback(
+    (capabilities: CapabilityMention[]) => {
+      mutate((prev) => ({ ...prev, capabilityMentions: capabilities }));
+    },
+    [mutate]
+  );
 
   const setAtPath = useCallback(
     (nextAtPath: Array<string | FileOrFolderItem>) => {
@@ -102,6 +110,8 @@ const useSendBoxDraft = (conversation_id: string) => {
     setUploadFile,
     content,
     setContent,
+    capabilityMentions,
+    setCapabilityMentions,
   };
 };
 
@@ -130,7 +140,16 @@ const AcpSendBox: React.FC<{
   const showModeSelector = true;
   const isLeaderInTeam = teamPermission && conversation_id === teamPermission.leaderConversationId;
   const { checkAndUpdateTitle } = useAutoTitle();
-  const { atPath, uploadFile, setAtPath, setUploadFile, content, setContent } = useSendBoxDraft(conversation_id);
+  const {
+    atPath,
+    uploadFile,
+    setAtPath,
+    setUploadFile,
+    content,
+    setContent,
+    capabilityMentions,
+    setCapabilityMentions,
+  } = useSendBoxDraft(conversation_id);
   const layout = useLayoutContext();
   const isMobile = Boolean(layout?.isMobile);
   const conversationContext = useConversationContextSafe();
@@ -270,6 +289,16 @@ const AcpSendBox: React.FC<{
   );
 
   // Check for and send initial message from guid page
+  const restoreInitialDraft = useCallback(
+    (input: string, files: ChatFileRef[], capabilities: CapabilityMention[]) => {
+      const restored = splitChatFileRefs(files);
+      setContent(input);
+      setCapabilityMentions(capabilities);
+      setAtPath(restored.atPath);
+      setUploadFile(restored.uploadFiles);
+    },
+    [setContent, setCapabilityMentions, setAtPath, setUploadFile]
+  );
   useAcpInitialMessage({
     conversation_id: conversation_id,
     backend,
@@ -280,16 +309,23 @@ const AcpSendBox: React.FC<{
     markSendFailed,
     checkAndUpdateTitle,
     addOrUpdateMessage: addOrUpdateMessageRef.current,
+    restoreDraft: restoreInitialDraft,
   });
 
   const executeCommand = useCallback(
-    async ({ input, files, sessions }: Pick<ConversationCommandQueueItem, 'input' | 'files' | 'sessions'>) => {
+    async ({
+      input,
+      files,
+      sessions,
+      capabilityMentions,
+    }: Pick<ConversationCommandQueueItem, 'input' | 'files' | 'sessions' | 'capabilityMentions'>) => {
       // Plain user text; the backend resolves each ChatFileRef and injects the
       // [[AION_FILES]] marker at the send edge (no front-end path/marker building).
       try {
         if (teamPermission) await teamPermission.warmupSession();
         void checkAndUpdateTitle(conversation_id, input);
         if (teamSendMessage) {
+          if (capabilityMentions?.length) throw new Error(t('conversation.capabilities.unsupported'));
           await teamSendMessage({ input, files });
           emitter.emit('chat.history.refresh');
           if (files.length > 0) {
@@ -307,6 +343,7 @@ const AcpSendBox: React.FC<{
           // `@@` references. Dropping this here is a silent failure: the agent
           // simply never receives the session block.
           sessions,
+          capabilityMentions,
         });
         markSendAccepted(result.turn_id, result.runtime, result.msg_id);
         emitter.emit('chat.history.refresh');
@@ -442,7 +479,7 @@ Please check your local CLI tool authentication status`,
   // Non-supporting agents can no longer send while the agent is replying —
   // that path is hard-blocked with a toast; the only way to queue a message
   // while busy is the explicit "add to queue" entry (handleAddToQueue below).
-  const onSendHandler = async (message: string): Promise<void | false> => {
+  const onSendHandler = async (message: string, specifiedCapabilities?: CapabilityMention[]): Promise<void | false> => {
     if (!supportsMidturnDelivery && isBusy) {
       Message.warning(
         t('conversation.commandQueue.midturnBlocked', {
@@ -455,15 +492,19 @@ Please check your local CLI tool authentication status`,
 
     const allFiles = collectChatFileRefs(uploadFile, atPath);
     const sessions = selectedSessions.length > 0 ? selectedSessions : undefined;
+    await executeCommand({ input: message, files: allFiles, sessions, capabilityMentions: specifiedCapabilities });
     clearFiles();
     setSelectedSessions([]);
     emitter.emit('acp.selected.file.clear');
-    await executeCommand({ input: message, files: allFiles, sessions });
   };
 
   const [interrupting, setInterrupting] = useState(false);
   const handleInterruptSend = async () => {
     if (!teamRuntime?.onInterruptSend || !content.trim() || interrupting) return;
+    if (capabilityMentions.length) {
+      Message.warning(t('conversation.capabilities.unsupported'));
+      return;
+    }
     const files = collectChatFileRefs(uploadFile, atPath);
     const input = content;
     setContent('');
@@ -495,24 +536,44 @@ Please check your local CLI tool authentication status`,
     // `@@` references must ride along, and must be released from the send box
     // the same way the draft text is — otherwise they leak into whatever the
     // user sends next.
-    enqueue({ input: content, files: allFiles, sessions: selectedSessions.length > 0 ? selectedSessions : undefined });
+    const queued = enqueue({
+      input: content,
+      files: allFiles,
+      sessions: selectedSessions.length > 0 ? selectedSessions : undefined,
+      capabilityMentions,
+    });
+    if (!queued) return;
+    setCapabilityMentions([]);
     setContent('');
     clearFiles();
     setSelectedSessions([]);
     emitter.emit('acp.selected.file.clear');
-  }, [atPath, clearFiles, content, enqueue, selectedSessions, setContent, uploadFile]);
+  }, [
+    atPath,
+    clearFiles,
+    content,
+    enqueue,
+    selectedSessions,
+    capabilityMentions,
+    setCapabilityMentions,
+    setContent,
+    uploadFile,
+  ]);
 
   const handleEditQueuedCommand = useCallback(
     (item: ConversationCommandQueueItem) => {
+      if (item.invalidCapabilities) Message.warning(t('conversation.capabilities.labelChanged'));
       remove(item.id);
       setContent(item.input);
+      setCapabilityMentions(item.capabilityMentions ?? []);
+      setSelectedSessions(item.sessions ?? []);
       // Restore upload refs → uploadFile paths, project refs → atPath items.
       const { uploadFiles, atPath: restoredAtPath } = splitChatFileRefs(item.files);
       setUploadFile(uploadFiles);
       setAtPath(restoredAtPath);
       emitter.emit('acp.selected.file.clear');
     },
-    [remove, setAtPath, setContent, setUploadFile]
+    [remove, setAtPath, setContent, setUploadFile, setCapabilityMentions, t]
   );
 
   const appendSelectedFiles = useCallback(
@@ -631,6 +692,17 @@ Please check your local CLI tool authentication status`,
       });
     });
 
+    for (const scope of ['session', 'message'] as const) {
+      entries.push({
+        key: `capabilities-${scope}`,
+        icon: <MagicHat theme='outline' size='16' />,
+        label: t(scope === 'session' ? 'conversation.capabilities.session' : 'conversation.capabilities.message'),
+        onClick: () => {
+          setIsMobileSheetOpen(false);
+          emitter.emit('sendbox.capabilities.open', scope, conversation_id);
+        },
+      });
+    }
     if (loadedSkills.length > 0) {
       const skillOptions: MobileActionSheetOption[] = loadedSkills.map((name) => ({
         key: name,
@@ -646,7 +718,7 @@ Please check your local CLI tool authentication status`,
           selectable: false,
           options: skillOptions,
           onSelect: (name) => {
-            setContent(`/${name} `);
+            emitter.emit('sendbox.capabilities.open', 'message', conversation_id);
           },
         },
       });
@@ -754,14 +826,24 @@ Please check your local CLI tool authentication status`,
         // Removing first closes that race in both cases.
         remove(item.id);
         try {
-          await executeCommand({ input: item.input, files: item.files, sessions: item.sessions });
+          await executeCommand({
+            input: item.input,
+            files: item.files,
+            sessions: item.sessions,
+            capabilityMentions: item.capabilityMentions,
+          });
         } catch {
           // executeCommand already surfaces the failure (busy-conflict toast,
           // error message card, etc.) via its own catch path — don't show a
           // second one. Restore the user's content instead of dropping it:
           // enqueue appends to the end, so promote it back to the front to
           // match "send now" intent (it was already next in line).
-          const restored = enqueue({ input: item.input, files: item.files, sessions: item.sessions });
+          const restored = enqueue({
+            input: item.input,
+            files: item.files,
+            sessions: item.sessions,
+            capabilityMentions: item.capabilityMentions,
+          });
           if (restored) prioritize(restored.id);
         }
         return;
@@ -813,10 +895,12 @@ Please check your local CLI tool authentication status`,
           emitter.emit('acp.selected.file', items, conversation_id);
           setAtPath(items);
         }}
+        selectedCapabilities={capabilityMentions}
+        onSelectedCapabilitiesChange={setCapabilityMentions}
         selectedSessions={selectedSessions}
         onSelectedSessionsChange={setSelectedSessions}
         crossSessionEnabled={crossSessionEnabled}
-        isTeamConversation={Boolean(teamRuntime)}
+        isTeamConversation={Boolean(teamRuntime || teamSendMessage || teamPermission)}
         loading={teamRuntime?.loading ?? isBusy}
         active={teamRuntime?.isActive}
         onFocused={teamRuntime?.onFocus}

@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import CapabilityPicker from './CapabilityPicker';
 import { ipcBridge } from '@/common';
 import AtFileMenu from '@/renderer/components/chat/AtFileMenu';
 import AtSessionMenu from '@/renderer/components/chat/AtSessionMenu';
@@ -50,7 +51,14 @@ import { Button, Input, Message, Tag, Tooltip } from '@arco-design/web-react';
 import { CloseSmall, Plus, Quote } from '@icon-park/react';
 import { chatFileRefKey } from '@/common/types/chatFile';
 import type { SlashCommandItem } from '@/common/chat/slash/types';
-import { buildSkillSlashCommands, mergeSlashCommands } from '@/common/chat/slash/mergeSlashCommands';
+import { mergeSlashCommands } from '@/common/chat/slash/mergeSlashCommands';
+import type { CapabilityMention } from '@/common/chat/slash/capabilities';
+import {
+  findCapabilityQueryAtCaret,
+  insertCapabilityMention,
+  reconcileCapabilityMentions,
+  removeCapabilityMention,
+} from '@/common/chat/slash/capabilities';
 import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import useSWR from 'swr';
@@ -73,6 +81,7 @@ import './sendbox.css';
 import { PromptTrigger, usePromptInsertion, usePromptTemplates } from './PromptTemplates';
 
 const constVoid = (): void => undefined;
+const EMPTY_CAPABILITIES: CapabilityMention[] = [];
 // 临界值：超过该字符数直接切换至多行模式，避免为超长文本做昂贵的宽度测量
 // Threshold: switch to multi-line mode directly when character count exceeds this value to avoid heavy layout work
 const MAX_SINGLE_LINE_CHARACTERS = 800;
@@ -234,7 +243,7 @@ function extractBtwQuestion(value: string): string | null {
 const SendBox: React.FC<{
   value?: string;
   onChange?: (value: string) => void;
-  onSend: (message: string) => Promise<void | false>;
+  onSend: (message: string, capabilityMentions?: CapabilityMention[]) => Promise<void | false>;
   onStop?: () => Promise<void>;
   disabled?: boolean;
   /**
@@ -273,6 +282,9 @@ const SendBox: React.FC<{
    *  token is only a label. */
   selectedSessions?: SessionRef[];
   onSelectedSessionsChange?: (sessions: SessionRef[]) => void;
+  /** Structured Skill/MCP references attached to the current draft. */
+  selectedCapabilities?: CapabilityMention[];
+  onSelectedCapabilitiesChange?: (capabilities: CapabilityMention[]) => void;
   /** Master switch (spec §5.7). When off, `@@` must not trigger at all —
    *  otherwise the user picks a target the agent cannot deliver to. */
   crossSessionEnabled?: boolean;
@@ -332,6 +344,8 @@ const SendBox: React.FC<{
   selectedWorkspaceItems,
   selectedSessions,
   onSelectedSessionsChange,
+  selectedCapabilities = EMPTY_CAPABILITIES,
+  onSelectedCapabilitiesChange,
   // Defaults to OFF: a call site that does not thread `sessions` through to
   // the wire must not offer `@@`, or the user picks a target that silently
   // never reaches the agent. Opt in explicitly.
@@ -376,6 +390,94 @@ const SendBox: React.FC<{
   const historyDraftRef = useRef<string | null>(null);
   const [replyQuote, setReplyQuote] = useState<ReplyQuote | null>(null);
   const [caretPosition, setCaretPosition] = useState(0);
+  const [internalCapabilities, setInternalCapabilities] = useState<CapabilityMention[]>([]);
+  const capabilityMentions = onSelectedCapabilitiesChange ? selectedCapabilities : internalCapabilities;
+  const updateCapabilityMentions = useCallback(
+    (next: CapabilityMention[]) => {
+      setInternalCapabilities(next);
+      onSelectedCapabilitiesChange?.(next);
+    },
+    [onSelectedCapabilitiesChange]
+  );
+  const previousInputRef = useRef(input);
+  const [slashSuppressed, setSlashSuppressed] = useState(false);
+  const [capabilityPicker, setCapabilityPicker] = useState<'session' | 'message' | null>(null);
+  const {
+    data: capabilityState,
+    error: capabilityStateError,
+    mutate: mutateCapabilities,
+  } = useSWR(
+    conversationContext?.conversation_id ? ['conversation-capabilities', conversationContext.conversation_id] : null,
+    () => ipcBridge.conversation.getCapabilities.invoke({ conversation_id: conversationContext!.conversation_id })
+  );
+  useAddEventListener(
+    'sendbox.capabilities.open',
+    (scope, id) => {
+      if (id === conversationContext?.conversation_id) setCapabilityPicker(scope);
+    },
+    [conversationContext?.conversation_id]
+  );
+  const capabilityUndo = useRef<Array<{ value: string; mentions: CapabilityMention[] }>>([]);
+  const capabilityRedo = useRef<Array<{ value: string; mentions: CapabilityMention[] }>>([]);
+  const rememberCapabilityEdit = () => {
+    capabilityUndo.current.push({ value: input, mentions: capabilityMentions });
+    if (capabilityUndo.current.length > 100) capabilityUndo.current.shift();
+    capabilityRedo.current = [];
+  };
+  const removeCapability = (mention: CapabilityMention) => {
+    rememberCapabilityEdit();
+    const result = removeCapabilityMention(input, mention, capabilityMentions);
+    updateCapabilityMentions(result.mentions);
+    previousInputRef.current = result.value;
+    setInput(result.value);
+    requestAnimationFrame(() => {
+      const textarea = getTextareaElement();
+      textarea?.focus();
+      textarea?.setSelectionRange(result.caret, result.caret);
+      setCaretPosition(result.caret);
+    });
+  };
+  const handleCapabilityKeyDown = (event: React.KeyboardEvent) => {
+    const primary = isPlatformPrimaryModifier(event.nativeEvent);
+    if (primary && (event.key.toLowerCase() === 'z' || event.key.toLowerCase() === 'y')) {
+      const undo = event.key.toLowerCase() === 'z' && !event.shiftKey;
+      const from = undo ? capabilityUndo.current : capabilityRedo.current;
+      const to = undo ? capabilityRedo.current : capabilityUndo.current;
+      const snapshot = from.pop();
+      if (snapshot) {
+        event.preventDefault();
+        to.push({ value: input, mentions: capabilityMentions });
+        previousInputRef.current = snapshot.value;
+        setInput(snapshot.value);
+        updateCapabilityMentions(snapshot.mentions);
+        return true;
+      }
+    }
+    if (event.key !== 'Backspace' && event.key !== 'Delete') return false;
+    const textarea = getTextareaElement();
+    if (!textarea || textarea.selectionStart !== textarea.selectionEnd) return false;
+    const caret = textarea.selectionStart;
+    const target = capabilityMentions.find((m) =>
+      event.key === 'Backspace' ? m.start < caret && caret <= m.end : m.start <= caret && caret < m.end
+    );
+    if (!target) return false;
+    event.preventDefault();
+    removeCapability(target);
+    return true;
+  };
+  useEffect(() => {
+    if (previousInputRef.current !== input) {
+      const next = reconcileCapabilityMentions(previousInputRef.current, input, capabilityMentions);
+      previousInputRef.current = input;
+      // Draft restoration supplies an already matching structured selection.
+      if (
+        !capabilityMentions.every(
+          (m) => input.slice(m.start, m.end) === `[${m.kind === 'skill' ? 'Skill' : 'MCP'} · ${m.name} ×]`
+        )
+      )
+        updateCapabilityMentions(next);
+    }
+  }, [input, capabilityMentions, updateCapabilityMentions]);
   const [prefillFocusRequest, setPrefillFocusRequest] = useState<{
     requestId: number;
     expectedValue: string;
@@ -438,7 +540,7 @@ const SendBox: React.FC<{
   useAddEventListener('sendbox.reply.clear', () => setReplyQuote(null), []);
 
   // 集成预览面板的"添加到聊天"功能 / Integrate preview panel's "Add to chat" functionality
-  const { setSendBoxHandler, domSnippets, removeDomSnippet, clearDomSnippets } = usePreviewContext();
+  const { setSendBoxHandler, domSnippets, removeDomSnippet } = usePreviewContext();
 
   // 注册处理器以接收来自预览面板的文本 / Register handler to receive text from preview panel
   useEffect(() => {
@@ -678,31 +780,65 @@ const SendBox: React.FC<{
     return commands;
   }, [conversationContext?.conversation_id, enableBtw, onSlashBuiltinCommand, Boolean(promptData), t]);
 
-  // Skills loaded into this conversation are also invokable via slash. We reuse
-  // the global skills index (shared SWR key `skills-index`) purely to attach a
-  // human-readable description; the loadedSkills snapshot decides which appear.
-  const loadedSkills = conversationContext?.loadedSkills;
-  const { data: skillIndex } = useSWR(loadedSkills && loadedSkills.length > 0 ? 'skills-index' : null, () =>
+  // The slash catalogue is intentionally broader than the conversation
+  // snapshot: an unselected, user-available Skill/MCP may be enabled for one
+  // message without changing the long-lived conversation configuration.
+  const loadedSkills = conversationContext?.loadedSkills ?? [];
+  const { data: skillIndex, error: skillIndexError } = useSWR('skills-index', () =>
     ipcBridge.fs.listAvailableSkills.invoke()
   );
-  const skillSlashCommands = useMemo<SlashCommandItem[]>(() => {
-    const descriptionByName = new Map((skillIndex ?? []).map((s) => [s.name, s.description]));
-    return buildSkillSlashCommands(
-      loadedSkills,
-      descriptionByName,
-      t('conversation.skills.slashHint', { defaultValue: 'Skill' })
-    );
-  }, [loadedSkills, skillIndex, t]);
+  const { data: mcpIndex, error: mcpIndexError } = useSWR('mcp-index', () => ipcBridge.mcpService.listServers.invoke());
+  const capabilitySlashCommands = useMemo<SlashCommandItem[]>(() => {
+    const loaded = new Set(capabilityState?.skill_ids ?? loadedSkills);
+    const skills = (skillIndex ?? []).map((skill) => ({
+      name: skill.name,
+      description: skill.description || t('conversation.skills.slashHint', { defaultValue: 'Skill' }),
+      kind: 'template' as const,
+      source: 'skill' as const,
+      selectionBehavior: 'insert' as const,
+      capability: { kind: 'skill' as const, key: skill.name, temporary: !loaded.has(skill.name) },
+    }));
+    const mcps = (mcpIndex ?? []).map((server) => ({
+      name: server.name,
+      description: server.description || t('conversation.mcp.selected', { defaultValue: 'MCP server' }),
+      kind: 'template' as const,
+      source: 'mcp' as const,
+      selectionBehavior: 'insert' as const,
+      capability: {
+        kind: 'mcp' as const,
+        key: server.id,
+        temporary: capabilityState
+          ? !capabilityState.mcp_ids.includes(server.id)
+          : !(conversationContext?.loadedMcpServers ?? []).includes(server.name),
+      },
+    }));
+    return [...skills, ...mcps];
+  }, [capabilityState, conversationContext?.loadedMcpServers, loadedSkills, mcpIndex, skillIndex, t]);
 
   // Priority on name collisions: builtin > ACP agent commands > session skills.
   const mergedSlashCommands = useMemo(
-    () => mergeSlashCommands(builtinSlashCommands, slash_commands, skillSlashCommands),
-    [builtinSlashCommands, slash_commands, skillSlashCommands]
+    () => [
+      ...mergeSlashCommands(builtinSlashCommands, slash_commands, []).filter(() => /^\/[a-zA-Z0-9_-]*$/.test(input)),
+      ...(capabilityState?.supports_turn_selection && !isTeamConversation && onSelectedCapabilitiesChange
+        ? capabilitySlashCommands
+        : []),
+    ],
+    [
+      builtinSlashCommands,
+      capabilitySlashCommands,
+      slash_commands,
+      input,
+      capabilityState?.supports_turn_selection,
+      isTeamConversation,
+      onSelectedCapabilitiesChange,
+    ]
   );
 
   const slashController = useSlashCommandController({
     input,
     commands: mergedSlashCommands,
+    caretPosition,
+    enabled: !isComposingState && !slashSuppressed,
     onExecuteBuiltin: (name) => {
       if (name === 'prompt') {
         promptInsertion.requestPicker(true);
@@ -729,17 +865,65 @@ const SendBox: React.FC<{
       setInput('');
     },
     onSelectTemplate: (name) => {
-      setInput(`/${name} `);
+      const range = findCapabilityQueryAtCaret(input, caretPosition);
+      if (!range) {
+        setInput(`/${name} `);
+        return;
+      }
+      const nextValue = `${input.slice(0, range.start)}/${name} ${input.slice(range.end)}`;
+      setInput(nextValue);
+      previousInputRef.current = nextValue;
+      requestAnimationFrame(() => {
+        const textarea = getTextareaElement();
+        if (!textarea) return;
+        const nextCaret = range.start + name.length + 2;
+        textarea.focus();
+        textarea.setSelectionRange(nextCaret, nextCaret);
+        setCaretPosition(nextCaret);
+      });
+    },
+    onSelectCapability: (command, range, liveValue) => {
+      if (!command.capability) return;
+      rememberCapabilityEdit();
+      const result = insertCapabilityMention(
+        liveValue,
+        { ...range, query: '' },
+        {
+          kind: command.capability.kind,
+          key: command.capability.key,
+          name: command.name,
+          description: command.description,
+          temporary: command.capability.temporary,
+        },
+        reconcileCapabilityMentions(input, liveValue, capabilityMentions)
+      );
+      updateCapabilityMentions(result.mentions);
+      previousInputRef.current = result.value;
+      setInput(result.value);
+      requestAnimationFrame(() => {
+        const textarea = getTextareaElement();
+        if (!textarea) return;
+        textarea.focus();
+        textarea.setSelectionRange(result.caret, result.caret);
+        setCaretPosition(result.caret);
+      });
     },
   });
 
   const slashMenuItems = useMemo<SlashCommandMenuItem[]>(
     () =>
       slashController.filteredCommands.map((command) => ({
-        key: command.name,
+        key: command.capability ? `${command.capability.kind}:${command.capability.key}` : command.name,
         label: `/${command.name}`,
         description: command.description,
-        badge: command.hint,
+        group: command.capability
+          ? command.capability.kind === 'skill'
+            ? 'Skill'
+            : 'MCP'
+          : t('conversation.capabilities.otherCommands'),
+        badge: command.capability
+          ? `${command.capability.kind === 'skill' ? 'Skill' : 'MCP'}${command.capability.temporary ? ` · ${t('conversation.capabilities.temporary')}` : ''}`
+          : command.hint,
         highlightIndices: slashController.query
           ? getFuzzyMatchIndices(command.name, slashController.query)?.map((index) => index + 1)
           : undefined,
@@ -901,6 +1085,17 @@ const SendBox: React.FC<{
     if (conversationExport.isOpen && value) {
       conversationExport.closeExportFlow();
     }
+    if (capabilityMentions.length || capabilityUndo.current.length) rememberCapabilityEdit();
+    const reconciled = reconcileCapabilityMentions(previousInputRef.current, value, capabilityMentions);
+    if (reconciled.length < capabilityMentions.length && value)
+      Message.warning(t('conversation.capabilities.labelChanged'));
+    if (
+      reconciled.length !== capabilityMentions.length ||
+      reconciled.some((item, index) => item !== capabilityMentions[index])
+    ) {
+      updateCapabilityMentions(reconciled);
+    }
+    previousInputRef.current = value;
     setInput(value);
     requestAnimationFrame(() => {
       syncCaretPosition();
@@ -1666,6 +1861,12 @@ const SendBox: React.FC<{
     if (!input.trim() && domSnippets.length === 0) {
       return;
     }
+    if (capabilityMentions.length && (!capabilityState?.supports_turn_selection || isTeamConversation)) {
+      Message.warning(
+        t(capabilityStateError ? 'conversation.capabilities.directoryFailed' : 'conversation.capabilities.unsupported')
+      );
+      return;
+    }
     console.info('[sendbox]', {
       event: 'submit',
       allowSendWhileLoading,
@@ -1680,6 +1881,7 @@ const SendBox: React.FC<{
 
     // 构建消息内容 / Build message content
     let finalMessage = input;
+    let capabilityOffset = 0;
 
     // Prepend reply quote as blockquote
     if (replyQuote) {
@@ -1687,6 +1889,7 @@ const SendBox: React.FC<{
         .split('\n')
         .map((line) => `> ${line}`)
         .join('\n');
+      capabilityOffset = quotedLines.length + 2;
       finalMessage = `${quotedLines}\n\n${finalMessage}`;
     }
 
@@ -1695,22 +1898,42 @@ const SendBox: React.FC<{
       const snippetsHtml = domSnippets
         .map((s) => `\n\n---\nDOM Snippet (${s.tag}):\n\`\`\`html\n${s.html}\n\`\`\``)
         .join('');
-      finalMessage = input + snippetsHtml;
+      finalMessage += snippetsHtml;
     }
 
     // 立即清空输入框，避免异步 onSend 完成后覆盖用户新输入
     // Clear input immediately to prevent async onSend completion from overwriting new user input
     setInput('');
-    clearDomSnippets();
-    setReplyQuote(null);
+    latestInputRef.current = '';
+    updateCapabilityMentions([]);
+    previousInputRef.current = '';
+    capabilityUndo.current = [];
+    capabilityRedo.current = [];
 
-    onSend(finalMessage)
+    const sentCapabilities = capabilityMentions.map((m) => ({
+      ...m,
+      start: m.start + capabilityOffset,
+      end: m.end + capabilityOffset,
+    }));
+    const sending = sentCapabilities.length ? onSend(finalMessage, sentCapabilities) : onSend(finalMessage);
+    sending
       .then((result) => {
         if (result === false) {
-          setInput(finalMessage);
+          if (!latestInputRef.current) {
+            setInput(input);
+            updateCapabilityMentions(capabilityMentions);
+          }
+        } else {
+          domSnippets.forEach((snippet) => removeDomSnippet(snippet.id));
+          setReplyQuote((current) => (current === replyQuote ? null : current));
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!latestInputRef.current) {
+          setInputRef.current(input);
+          updateCapabilityMentions(capabilityMentions);
+        }
+      })
       .finally(() => {
         setIsLoading(false);
       });
@@ -1906,13 +2129,16 @@ const SendBox: React.FC<{
   );
   const highlightRanges = useMemo(
     () =>
-      buildAttachedMentionRanges({
-        fileTokens: allAtFileQueries,
-        attachedFileKeys,
-        sessionTokens: allAtSessionQueries,
-        attachedSessionNames,
-      }),
-    [allAtFileQueries, allAtSessionQueries, attachedFileKeys, attachedSessionNames]
+      [
+        ...buildAttachedMentionRanges({
+          fileTokens: allAtFileQueries,
+          attachedFileKeys,
+          sessionTokens: allAtSessionQueries,
+          attachedSessionNames,
+        }).filter((range) => !capabilityMentions.some((m) => m.start < range.end && m.end > range.start)),
+        ...capabilityMentions,
+      ].sort((a, b) => a.start - b.start),
+    [allAtFileQueries, allAtSessionQueries, attachedFileKeys, attachedSessionNames, capabilityMentions]
   );
 
   const shouldUseHighlightOverlay = !isComposingState && highlightRanges.length > 0;
@@ -1982,7 +2208,27 @@ const SendBox: React.FC<{
           key={`mention-${match.start}-${index}`}
           style={{ color: MENTION_HIGHLIGHT_COLOR }}
         >
-          {input.slice(match.start, match.end)}
+          {'key' in match ? (
+            <span
+              className='sendbox-capability-token'
+              title={(match as CapabilityMention).temporary ? t('conversation.capabilities.temporary') : undefined}
+            >
+              {input.slice(match.start, match.end - 2)}
+              <Button
+                type='text'
+                size='mini'
+                className='sendbox-capability-remove'
+                aria-label={t('conversation.capabilities.remove', { name: (match as CapabilityMention).name })}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => removeCapability(match as CapabilityMention)}
+              >
+                ×
+              </Button>
+              ]
+            </span>
+          ) : (
+            input.slice(match.start, match.end)
+          )}
         </span>
       );
       cursor = match.end;
@@ -1997,10 +2243,33 @@ const SendBox: React.FC<{
     }
 
     return segments;
-  }, [highlightRanges, input]);
+  }, [highlightRanges, input, capabilityMentions, t]);
 
   return (
     <div className={`relative ${className ?? ''}`.trim()}>
+      <CapabilityPicker
+        scope={capabilityPicker}
+        conversationId={conversationContext?.conversation_id}
+        capabilities={
+          isTeamConversation
+            ? {
+                revision: 0,
+                skill_ids: [],
+                mcp_ids: [],
+                mcp_statuses: [],
+                supports_session_update: false,
+                supports_turn_selection: false,
+              }
+            : capabilityState
+        }
+        commands={capabilitySlashCommands}
+        error={capabilityStateError || skillIndexError || mcpIndexError}
+        loading={!skillIndex || !mcpIndex}
+        busy={Boolean(loading)}
+        onClose={() => setCapabilityPicker(null)}
+        onSaved={(value) => void mutateCapabilities(value, false)}
+        onSelect={(command) => slashController.onSelectCommand(command, { start: caretPosition, end: caretPosition })}
+      />
       {topRightOverlay && (
         // Zero-height overlay: absolutely positioned inside the box's own
         // root, so it never reflows the box or a preceding ThoughtDisplay
@@ -2092,7 +2361,7 @@ const SendBox: React.FC<{
         )}
         {isCommandMenuOpen && (
           <div className='absolute start-12px end-12px bottom-[calc(100%+8px)] z-70'>
-            {conversationExport.step === 'menu' ? (
+            {conversationExport.isOpen && conversationExport.step === 'menu' ? (
               <SlashCommandMenu
                 title={t('messages.export.menuTitle')}
                 hint={t('messages.export.menuHint')}
@@ -2105,7 +2374,7 @@ const SendBox: React.FC<{
                 }}
                 emptyText={t('messages.slash.empty', { defaultValue: 'No commands found' })}
               />
-            ) : conversationExport.step === 'filename' ? (
+            ) : conversationExport.isOpen && conversationExport.step === 'filename' ? (
               renderExportFileNamePanel()
             ) : (
               <SlashCommandMenu
@@ -2116,9 +2385,7 @@ const SendBox: React.FC<{
                 loading={false}
                 onHoverItem={slashController.setActiveIndex}
                 onSelectItem={(item) => {
-                  const targetIndex = slashController.filteredCommands.findIndex(
-                    (command) => command.name === item.key
-                  );
+                  const targetIndex = slashMenuItems.findIndex((candidate) => candidate.key === item.key);
                   if (targetIndex >= 0) {
                     slashController.onSelectByIndex(targetIndex);
                   }
@@ -2247,7 +2514,7 @@ const SendBox: React.FC<{
           >
             <div
               ref={highlightScrollRef}
-              aria-hidden='true'
+              aria-hidden={capabilityMentions.length ? undefined : true}
               className={`sendbox-highlight-layer text-14px ${isMobile ? 'sendbox-input--mobile' : ''} ${isSingleLine ? 'sendbox-highlight-layer--single' : ''}`}
               data-testid='sendbox-highlight-layer'
               style={!shouldUseHighlightOverlay ? { visibility: 'hidden' } : undefined}
@@ -2286,7 +2553,10 @@ const SendBox: React.FC<{
                 overflowWrap: 'break-word',
               }}
               onChange={handleTextAreaChange}
-              onPaste={onPaste}
+              onPaste={(event) => {
+                setSlashSuppressed(true);
+                onPaste(event);
+              }}
               onTouchStart={markMobileFocusIntent}
               onMouseDown={markMobileFocusIntent}
               onClick={(event) => {
@@ -2304,6 +2574,8 @@ const SendBox: React.FC<{
               {...compositionHandlers}
               autoSize={isSingleLine ? false : { minRows: 1, maxRows: 10 }}
               onKeyDown={createKeyDownHandler(handlePrimaryAction, (event) => {
+                if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) setSlashSuppressed(false);
+                if (handleCapabilityKeyDown(event)) return true;
                 if (promptInsertion.handleUndoKeyDown(event)) return true;
                 if (
                   promptData &&

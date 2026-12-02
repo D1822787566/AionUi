@@ -75,6 +75,23 @@ const createDeps = (): GuidSendDeps => ({
 });
 
 describe('useGuidSend', () => {
+  it('passes first-message temporary references separately from the persistent conversation skills', async () => {
+    const deps = createDeps();
+    deps.input = '[Skill · report ×] use it';
+    deps.selectedAssistantBackend = 'aionrs';
+    deps.current_model = { id: 'p1', use_model: 'fixture-model' } as never;
+    deps.guidEnabledSkills = ['persistent'];
+    deps.capabilityMentions = [{ kind: 'skill', key: 'report', name: 'report', start: 0, end: 18 }];
+    const { result } = renderHook(() => useGuidSend(deps));
+    await act(async () => {
+      await result.current.handleSend();
+    });
+    const initial = JSON.parse(sessionStorage.getItem('aionrs_initial_message_conv-1')!);
+    expect(initial.capabilityMentions).toEqual(deps.capabilityMentions);
+    const payload = createConversationInvokeMock.mock.calls[0][0];
+    expect(JSON.stringify(payload)).not.toContain('"report"');
+    expect(JSON.stringify(payload)).toContain('"persistent"');
+  });
   beforeEach(() => {
     createConversationInvokeMock.mockReset();
     createConversationInvokeMock.mockResolvedValue({ id: 'conv-1' });

@@ -41,6 +41,7 @@ interface EventTypes {
     { content: string; contentType: PreviewContentType; metadata?: { title?: string; file_name?: string } },
   ];
   // 填充输入框事件 / Fill sendbox input event
+  'sendbox.capabilities.open': ['session' | 'message', string];
   'sendbox.fill': [string]; // prompt text to fill
   'sendbox.reply': [ReplyQuote]; // reply/quote a message
   'sendbox.reply.clear': void; // clear reply quote

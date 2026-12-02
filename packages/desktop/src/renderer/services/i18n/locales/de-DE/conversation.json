@@ -958,5 +958,26 @@
       "PROMPT_SYNC_TIMEOUT": "Zeitüberschreitung bei der Synchronisierung. Der letzte gültige Cache bleibt erhalten.",
       "PLATFORM_UNAVAILABLE": "Plattform vorübergehend nicht verfügbar. Der letzte gültige Cache bleibt erhalten."
     }
+  },
+  "capabilities": {
+    "session": "Fähigkeiten der Unterhaltung",
+    "message": "Für diese Nachricht verwenden",
+    "temporary": "Nur für diese Nachricht",
+    "search": "Skill oder MCP suchen",
+    "directoryFailed": "Das Fähigkeitsverzeichnis konnte nicht geladen werden. Bitte erneut versuchen.",
+    "unsupported": "Dieses Backend unterstützt noch keine Änderungen der Fähigkeiten innerhalb einer Unterhaltung oder Runde. Die bisherige Auswahl bleibt erhalten.",
+    "busy": "Beenden Sie die laufende Aufgabe, bevor Sie die Fähigkeiten speichern.",
+    "saveFailed": "Die Fähigkeiten konnten nicht gespeichert werden.",
+    "remove": "{{name}} entfernen",
+    "otherCommands": "Andere Befehle",
+    "labelChanged": "Eine Fähigkeitsmarkierung wurde geändert. Wählen Sie die Fähigkeit erneut aus.",
+    "status": {
+      "prepared": "Vorbereitet",
+      "loaded": "Geladen",
+      "used": "Verwendet",
+      "not_used": "Nicht verwendet",
+      "failed": "Fehlgeschlagen"
+    },
+    "unavailable": "Derzeit nicht verfügbar. Abwählen, um es aus dieser Unterhaltung zu entfernen."
   }
 }

@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { Tag } from '@arco-design/web-react';
 import type { IMessageText } from '@/common/chat/chatLib';
 import { parseFileMarker, resolveMessageFilePath } from './fileMarker';
 import SessionMentionAction from './SessionMentionAction';
@@ -237,6 +238,23 @@ const MessageText: React.FC<{
     <>
       <div className={classNames('min-w-0 flex flex-col group', isUserMessage ? 'items-end' : 'items-start')}>
         {cronMeta && <MessageCronBadge meta={cronMeta} />}
+        {message.content.capability_mentions?.length ? (
+          <div className='flex flex-wrap gap-4px mb-4px' data-testid='message-capabilities'>
+            {message.content.capability_mentions.map((receipt, index) => (
+              <Tag key={`${receipt.kind}:${receipt.key}:${index}`} title={receipt.reason}>
+                {receipt.kind === 'skill' ? 'Skill' : 'MCP'} · {receipt.name} ·{' '}
+                {t(`conversation.capabilities.status.${receipt.status}`)}
+                {receipt.calls?.length
+                  ? receipt.calls
+                      .map((call) => ` · ${call.tool}: ${t(`conversation.capabilities.status.${call.status}`)}`)
+                      .join('')
+                  : receipt.tool
+                    ? ` · ${receipt.tool}`
+                    : ''}
+              </Tag>
+            ))}
+          </div>
+        ) : null}
         {isTeammateMessage && displaySenderName && (
           <div className='flex items-center gap-6px mb-4px'>
             <TeammateMessageAvatar

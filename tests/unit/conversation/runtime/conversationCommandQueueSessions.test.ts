@@ -24,6 +24,36 @@ import {
 import { uploadFileRef } from '@/common/types/chatFile';
 
 describe('command queue session references', () => {
+  it('preserves capability identities with files and session references through edit and failure restore', () => {
+    const capabilityMentions = [{ kind: 'skill' as const, key: 'report', name: 'report', start: 0, end: 18 }];
+    const item = createQueuedCommandItem({
+      input: '[Skill · report ×] ask',
+      files: [uploadFileRef('/a.txt')],
+      sessions: [{ id: 'conv_target' }],
+      capabilityMentions,
+    });
+    const state = normalizeQueueState(JSON.parse(JSON.stringify({ items: [item], mode: 'auto', isPaused: false })));
+    const [edited] = updateQueuedCommand(state.items, item.id, { input: item.input + ' again' });
+    const [restored] = restoreQueuedCommand([], edited);
+    expect(restored.capabilityMentions).toEqual(capabilityMentions);
+    expect(restored.sessions).toEqual([{ id: 'conv_target' }]);
+    expect(restored.invalidCapabilities).not.toBeTruthy();
+  });
+  it('retains a corrupted selected draft as invalid instead of silently dropping the selected requirement', () => {
+    const state = normalizeQueueState({
+      items: [
+        {
+          id: 'q',
+          input: 'user text [Skill · report ×]',
+          files: [],
+          created_at: 1,
+          capabilityMentions: { kind: 'skill' },
+        },
+      ],
+    });
+    expect(state.items[0].input).toBe('user text [Skill · report ×]');
+    expect(state.items[0].invalidCapabilities).toBe(true);
+  });
   it('carries sessions from the enqueue input onto the queued item', () => {
     const item = createQueuedCommandItem({
       input: 'ask them',

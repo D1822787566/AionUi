@@ -5,6 +5,7 @@
  */
 
 import { ipcBridge } from '@/common';
+import type { CapabilityMention } from '@/common/chat/slash/capabilities';
 import type { TMessage } from '@/common/chat/chatLib';
 import type { TConversationRuntimeSummary } from '@/common/config/storage';
 import { parseError, uuid } from '@/common/utils';
@@ -27,6 +28,7 @@ type UseAcpInitialMessageParams = {
   markSendFailed?: (failure: ConversationRuntimeSendFailure) => void;
   checkAndUpdateTitle: (conversation_id: string, input: string) => void;
   addOrUpdateMessage: (message: TMessage, prepend?: boolean) => void;
+  restoreDraft?: (input: string, files: ChatFileRef[], capabilities: CapabilityMention[]) => void;
 };
 
 /**
@@ -43,6 +45,7 @@ export const useAcpInitialMessage = ({
   markSendFailed,
   checkAndUpdateTitle,
   addOrUpdateMessage,
+  restoreDraft,
 }: UseAcpInitialMessageParams): void => {
   const { t } = useTranslation();
 
@@ -56,6 +59,7 @@ export const useAcpInitialMessage = ({
     sessionStorage.removeItem(storageKey);
 
     const sendInitialMessage = async () => {
+      let restore: (() => void) | undefined;
       try {
         const initialMessage = JSON.parse(storedMessage);
         const input = typeof initialMessage.input === 'string' ? initialMessage.input : '';
@@ -69,6 +73,7 @@ export const useAcpInitialMessage = ({
               .map((f: unknown) => (typeof f === 'string' ? uploadFileRef(f) : f))
               .filter(isChatFileRef)
           : [];
+        restore = () => restoreDraft?.(input, files, initialMessage.capabilityMentions ?? []);
 
         markSendStarted?.();
         setAiProcessing(true);
@@ -78,12 +83,14 @@ export const useAcpInitialMessage = ({
           input,
           conversation_id: conversation_id,
           files,
+          capabilityMentions: initialMessage.capabilityMentions,
         });
         markSendAccepted?.(result.turn_id, result.runtime, result.msg_id);
 
         // Initial message sent successfully
         emitter.emit('chat.history.refresh');
       } catch (error) {
+        restore?.();
         const errorMessageText =
           getConversationRuntimeWorkspaceErrorMessage(error, t) || parseError(error) || t('common.unknownError');
         const busyError = classifyConversationBusyError(error);
@@ -145,5 +152,6 @@ export const useAcpInitialMessage = ({
     resetState,
     setAiProcessing,
     t,
+    restoreDraft,
   ]);
 };

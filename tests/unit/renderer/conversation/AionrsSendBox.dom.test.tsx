@@ -39,7 +39,7 @@ const {
   markSendStartedMock: vi.fn(),
   markSendAcceptedMock: vi.fn(),
   sendBoxPropsSpy: vi.fn(),
-  enqueueMock: vi.fn(),
+  enqueueMock: vi.fn().mockReturnValue(true),
   clearFilesMock: vi.fn(),
   draftMutateMock: vi.fn(),
   draftContentRef: { current: '' },
@@ -822,7 +822,12 @@ describe('AionrsSendBox', () => {
         props.onAddToDraft?.();
       });
 
-      expect(enqueueMock).toHaveBeenCalledWith({ input: 'hello world', files: [], sessions: undefined });
+      expect(enqueueMock).toHaveBeenCalledWith({
+        input: 'hello world',
+        files: [],
+        sessions: undefined,
+        capabilityMentions: [],
+      });
       expect(sendMessageInvokeMock).not.toHaveBeenCalled();
       expect(clearFilesMock).toHaveBeenCalled();
       const updater = draftMutateMock.mock.calls.at(-1)?.[0] as (prev: { content: string }) => { content: string };

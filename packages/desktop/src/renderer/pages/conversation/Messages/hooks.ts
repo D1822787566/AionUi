@@ -1007,12 +1007,27 @@ export const useMessageLstCache = (key: string) => {
             created_at: payload.created_at,
             content: {
               content: payload.content,
+              capability_mentions: payload.capability_mentions,
             },
           },
           list,
           index
         );
       });
+    });
+  }, [key, update]);
+
+  useEffect(() => {
+    if (!key) return;
+    return ipcBridge.conversation.capabilitiesChanged.on((payload) => {
+      if (payload.conversation_id !== key) return;
+      update((list) =>
+        list.map((message) =>
+          message.type === 'text' && message.msg_id === payload.msg_id
+            ? { ...message, content: { ...message.content, capability_mentions: payload.capability_mentions } }
+            : message
+        )
+      );
     });
   }, [key, update]);
 

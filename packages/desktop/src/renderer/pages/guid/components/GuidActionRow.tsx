@@ -112,6 +112,8 @@ type GuidActionRowProps = {
   selectedMcpServerIds: string[];
   onToggleMcpServer: (serverId: string) => void;
 
+  onSpecifyCapabilities?: () => void;
+
   // Send button
   loading: boolean;
   isButtonDisabled: boolean;
@@ -121,6 +123,7 @@ type GuidActionRowProps = {
 
 const GuidActionRow: React.FC<GuidActionRowProps> = ({
   files,
+  onSpecifyCapabilities,
   conversation_id,
   onFilesPicked,
   promptTemplateButton,
@@ -351,6 +354,11 @@ const GuidActionRow: React.FC<GuidActionRowProps> = ({
       });
     }
 
+    entries.push({
+      key: 'specify-capabilities',
+      label: t('conversation.capabilities.message'),
+      onClick: onSpecifyCapabilities,
+    });
     // Skills (multi-select).
     if (allSkills.length > 0) {
       entries.push({
@@ -437,7 +445,9 @@ const GuidActionRow: React.FC<GuidActionRowProps> = ({
     <Menu
       className='min-w-200px'
       onClickMenuItem={(key) => {
-        if (key === 'file') {
+        if (key === 'specify-capabilities') {
+          onSpecifyCapabilities?.();
+        } else if (key === 'file') {
           ipcBridge.dialog.showOpen
             .invoke({ properties: ['openFile', 'multiSelections'] })
             .then((pickedFiles) => {
@@ -453,6 +463,7 @@ const GuidActionRow: React.FC<GuidActionRowProps> = ({
         }
       }}
     >
+      <Menu.Item key='specify-capabilities'>{t('conversation.capabilities.message')}</Menu.Item>
       {isWebUI ? (
         <>
           <Menu.Item key='file'>

@@ -957,5 +957,26 @@
       "PROMPT_SYNC_TIMEOUT": "同步超时，上次有效缓存已保留。",
       "PLATFORM_UNAVAILABLE": "平台暂时不可用，上次有效缓存已保留。"
     }
+  },
+  "capabilities": {
+    "session": "会话可用能力",
+    "message": "本条指定使用",
+    "temporary": "本条临时启用",
+    "search": "搜索 Skill 或 MCP",
+    "directoryFailed": "能力目录读取失败，请重试后再选择。",
+    "unsupported": "当前后端尚未核实会话内或单回合能力更新，已有配置保持不变。",
+    "busy": "请等待当前任务结束后再保存会话能力。",
+    "saveFailed": "会话能力保存失败。",
+    "remove": "移除 {{name}}",
+    "status": {
+      "prepared": "已准备",
+      "loaded": "已加载",
+      "used": "已调用",
+      "not_used": "未调用",
+      "failed": "失败"
+    },
+    "otherCommands": "其他命令",
+    "labelChanged": "能力标签已被改动，请重新选择要指定的能力。",
+    "unavailable": "能力当前不可用；取消勾选可从会话中移除。"
   }
 }

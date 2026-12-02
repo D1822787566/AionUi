@@ -1,4 +1,5 @@
 import type { SlashCommandItem } from '@/common/chat/slash/types';
+import { findCapabilityQueryAtCaret } from '@/common/chat/slash/capabilities';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 
@@ -71,7 +72,11 @@ export function filterSlashCommands(commands: SlashCommandItem[], query: string)
     return commands;
   }
 
-  return commands.filter((command) => getFuzzyMatchIndices(command.name, keyword) !== null);
+  return commands.filter(
+    (command) =>
+      getFuzzyMatchIndices(command.name, keyword) !== null ||
+      (command.capability && getFuzzyMatchIndices(command.description, keyword) !== null)
+  );
 }
 
 function getSelectionBehavior(command: SlashCommandItem): 'execute' | 'insert' {
@@ -84,13 +89,32 @@ function getSelectionBehavior(command: SlashCommandItem): 'execute' | 'insert' {
 interface UseSlashCommandControllerOptions {
   input: string;
   commands: SlashCommandItem[];
+  /** When supplied, search the slash fragment immediately before this caret. */
+  caretPosition?: number;
+  enabled?: boolean;
   onExecuteBuiltin?: (name: string) => void;
   onSelectTemplate?: (name: string) => void;
+  onSelectCapability?: (command: SlashCommandItem, range: { start: number; end: number }, value: string) => void;
 }
 
 export function useSlashCommandController(options: UseSlashCommandControllerOptions) {
-  const { input, commands, onExecuteBuiltin, onSelectTemplate } = options;
-  const query = useMemo(() => matchSlashQuery(input), [input]);
+  const {
+    input,
+    commands,
+    caretPosition,
+    enabled = true,
+    onExecuteBuiltin,
+    onSelectTemplate,
+    onSelectCapability,
+  } = options;
+  const queryRange = useMemo(
+    () => (caretPosition === undefined ? null : findCapabilityQueryAtCaret(input, caretPosition)),
+    [caretPosition, input]
+  );
+  const query = useMemo(
+    () => (caretPosition === undefined ? matchSlashQuery(input) : (queryRange?.query ?? null)),
+    [caretPosition, input, queryRange]
+  );
   const [activeIndex, setActiveIndex] = useState(0);
   const [dismissed, setDismissed] = useState(false);
 
@@ -109,7 +133,7 @@ export function useSlashCommandController(options: UseSlashCommandControllerOpti
     return filterSlashCommands(commands, query);
   }, [commands, query]);
 
-  const isOpen = query !== null && !dismissed && filteredCommands.length > 0;
+  const isOpen = enabled && query !== null && !dismissed && filteredCommands.length > 0;
 
   // Latest values mirrored into refs so the keydown handler can decide from a
   // freshly-computed command list (see onKeyDown) without depending on the
@@ -122,12 +146,14 @@ export function useSlashCommandController(options: UseSlashCommandControllerOpti
   activeIndexRef.current = activeIndex;
 
   const executeFromList = useCallback(
-    (list: SlashCommandItem[], index: number) => {
+    (list: SlashCommandItem[], index: number, range?: { start: number; end: number }, value = input) => {
       const command = list[index];
       if (!command) {
         return false;
       }
-      if (getSelectionBehavior(command) === 'insert') {
+      if (command.capability && range) {
+        onSelectCapability?.(command, range, value);
+      } else if (getSelectionBehavior(command) === 'insert') {
         onSelectTemplate?.(command.name);
       } else if (command.kind === 'builtin') {
         onExecuteBuiltin?.(command.name);
@@ -137,16 +163,17 @@ export function useSlashCommandController(options: UseSlashCommandControllerOpti
       setDismissed(true);
       return true;
     },
-    [onExecuteBuiltin, onSelectTemplate]
+    [input, onExecuteBuiltin, onSelectCapability, onSelectTemplate]
   );
 
   const executeCommand = useCallback(
-    (index: number) => executeFromList(filteredCommands, index),
-    [executeFromList, filteredCommands]
+    (index: number) => executeFromList(filteredCommands, index, queryRange ?? undefined),
+    [executeFromList, filteredCommands, queryRange]
   );
 
   const onKeyDown = useCallback(
     (event: ReactKeyboardEvent) => {
+      if (!enabled || event.nativeEvent?.isComposing || event.keyCode === 229) return false;
       // Enter and Tab both accept the active command, matching the @-mention
       // dropdown (see resolveAtFileMenuKey). Shift+Enter inserts a newline, so it
       // must not accept; Tab always does.
@@ -158,17 +185,25 @@ export function useSlashCommandController(options: UseSlashCommandControllerOpti
         // hook with the latest text; the captured state would then be stale and
         // let the raw "/command" text send instead of selecting the command.
         const liveValue = readInputValue(event) ?? input;
-        const liveQuery = matchSlashQuery(liveValue);
+        const target = event.currentTarget as { selectionStart?: number } | null;
+        const liveCaret = target && typeof target.selectionStart === 'number' ? target.selectionStart : undefined;
+        const liveRange =
+          liveCaret === undefined ? undefined : (findCapabilityQueryAtCaret(liveValue, liveCaret) ?? undefined);
+        const liveQuery = caretPosition === undefined ? matchSlashQuery(liveValue) : (liveRange?.query ?? null);
         if (liveQuery === null || dismissedRef.current) {
           return false;
         }
-        const liveFiltered = filterSlashCommands(commandsRef.current, liveQuery);
+        const liveCandidates =
+          caretPosition !== undefined && !SLASH_QUERY_RE.test(liveValue)
+            ? commandsRef.current.filter((command) => command.capability)
+            : commandsRef.current;
+        const liveFiltered = filterSlashCommands(liveCandidates, liveQuery);
         if (liveFiltered.length === 0) {
           return false;
         }
         event.preventDefault();
         const index = Math.min(activeIndexRef.current, liveFiltered.length - 1);
-        return executeFromList(liveFiltered, index);
+        return executeFromList(liveFiltered, index, liveRange, liveValue);
       }
 
       // Navigation and dismissal only act on a menu that is actually open. A
@@ -197,7 +232,7 @@ export function useSlashCommandController(options: UseSlashCommandControllerOpti
 
       return false;
     },
-    [executeFromList, filteredCommands.length, input, isOpen]
+    [caretPosition, enabled, executeFromList, filteredCommands.length, input, isOpen]
   );
 
   return {
@@ -207,6 +242,8 @@ export function useSlashCommandController(options: UseSlashCommandControllerOpti
     filteredCommands,
     onKeyDown,
     onSelectByIndex: executeCommand,
+    onSelectCommand: (command: SlashCommandItem, range: { start: number; end: number }) =>
+      executeFromList([command], 0, range),
     setDismissed,
     setActiveIndex,
   };

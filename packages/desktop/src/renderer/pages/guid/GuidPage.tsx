@@ -4,8 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import CapabilityPicker from '@/renderer/components/chat/SendBox/CapabilityPicker';
+import {
+  findCapabilityQueryAtCaret,
+  insertCapabilityMention,
+  reconcileCapabilityMentions,
+} from '@/common/chat/slash/capabilities';
 import { ipcBridge } from '@/common';
-import { buildGuidSlashCommands } from '@/common/chat/slash/guidSlashCommands';
 import type { SlashCommandItem } from '@/common/chat/slash/types';
 import type { IMcpServer, TProviderWithModel } from '@/common/config/storage';
 import { resolveLocaleKey, uuid } from '@/common/utils';
@@ -196,10 +201,6 @@ const GuidPage: React.FC = () => {
     resolvedAssistantDefaults.disabledBuiltinSkillIds,
     resolvedAssistantDefaults.skillIds,
   ]);
-  const skillDescriptionByName = useMemo(
-    () => new Map(allSkills.map((skill) => [skill.name, skill.description])),
-    [allSkills]
-  );
   const guidBuiltinSlashCommands = useMemo<SlashCommandItem[]>(
     () => [
       { name: 'prompt', description: t('conversation.promptTemplates.command'), kind: 'builtin', source: 'builtin' },
@@ -212,26 +213,54 @@ const GuidPage: React.FC = () => {
     ],
     [t]
   );
+  const [caretPosition, setCaretPosition] = useState(0);
+  const [slashEnabled, setSlashEnabled] = useState(true);
+  const [capabilityPickerOpen, setCapabilityPickerOpen] = useState(false);
+  const guidCapabilityCommands = useMemo<SlashCommandItem[]>(
+    () => [
+      ...allSkills.map((skill) => ({
+        name: skill.name,
+        description: skill.description,
+        kind: 'template' as const,
+        source: 'skill' as const,
+        capability: { kind: 'skill' as const, key: skill.name, temporary: !selectedSkillNames.includes(skill.name) },
+      })),
+      ...availableMcpServers.map((server) => ({
+        name: server.name,
+        description: server.description ?? '',
+        kind: 'template' as const,
+        source: 'mcp' as const,
+        capability: {
+          kind: 'mcp' as const,
+          key: server.id,
+          temporary: !(guidSelectedMcpServerIds ?? resolvedAssistantDefaults.mcpIds).includes(server.id),
+        },
+      })),
+    ],
+    [allSkills, selectedSkillNames, availableMcpServers, guidSelectedMcpServerIds, resolvedAssistantDefaults.mcpIds]
+  );
   const guidSlashCommands = useMemo(
-    () =>
-      buildGuidSlashCommands({
-        builtinCommands: guidBuiltinSlashCommands,
-        agentCommands: agentSelection.currentAgentAvailableCommands,
-        selectedSkills: selectedSkillNames,
-        descriptionByName: skillDescriptionByName,
-        skillFallbackDescription: t('conversation.skills.slashHint', { defaultValue: 'Skill' }),
-      }),
+    () => [
+      ...(/^\/[a-zA-Z0-9_-]*$/.test(guidInput.input) ? guidBuiltinSlashCommands : []),
+      ...(agentSelection.selectedAssistantBackend === 'aionrs'
+        ? guidCapabilityCommands
+        : /^\/[a-zA-Z0-9_-]*$/.test(guidInput.input)
+          ? agentSelection.currentAgentAvailableCommands
+          : []),
+    ],
     [
-      agentSelection.currentAgentAvailableCommands,
       guidBuiltinSlashCommands,
-      selectedSkillNames,
-      skillDescriptionByName,
-      t,
+      guidInput.input,
+      guidCapabilityCommands,
+      agentSelection.selectedAssistantBackend,
+      agentSelection.currentAgentAvailableCommands,
     ]
   );
   const slashController = useSlashCommandController({
     input: guidInput.input,
     commands: guidSlashCommands,
+    caretPosition,
+    enabled: slashEnabled,
     onExecuteBuiltin: (name) => {
       if (name === 'prompt') {
         setPromptRequest((value) => value + 1);
@@ -241,16 +270,44 @@ const GuidPage: React.FC = () => {
       guidInput.setInput('');
     },
     onSelectTemplate: (name) => {
-      guidInput.setInput(`/${name} `);
+      const range = findCapabilityQueryAtCaret(guidInput.input, caretPosition);
+      guidInput.setInput(
+        range ? `${guidInput.input.slice(0, range.start)}/${name} ${guidInput.input.slice(range.end)}` : `/${name} `
+      );
+    },
+    onSelectCapability: (command, range, liveValue) => {
+      if (!command.capability) return;
+      const result = insertCapabilityMention(
+        liveValue,
+        { ...range, query: '' },
+        {
+          ...command.capability,
+          name: command.name,
+        },
+        reconcileCapabilityMentions(guidInput.input, liveValue, guidInput.capabilities)
+      );
+      guidInput.setInput(result.value);
+      guidInput.setCapabilities(result.mentions);
+      requestAnimationFrame(() => {
+        const textarea = document.querySelector<HTMLTextAreaElement>('[data-testid="guid-input"]');
+        textarea?.focus();
+        textarea?.setSelectionRange(result.caret, result.caret);
+        setCaretPosition(result.caret);
+      });
     },
   });
   const slashMenuItems = useMemo<SlashCommandMenuItem[]>(
     () =>
       slashController.filteredCommands.map((command) => ({
-        key: command.name,
+        key: command.capability ? `${command.capability.kind}:${command.capability.key}` : command.name,
         label: `/${command.name}`,
         description: command.description,
-        badge: command.hint,
+        group: command.capability
+          ? command.capability.kind === 'skill'
+            ? 'Skill'
+            : 'MCP'
+          : t('conversation.capabilities.otherCommands'),
+        badge: command.capability ? (command.capability.kind === 'skill' ? 'Skill' : 'MCP') : command.hint,
         highlightIndices: slashController.query
           ? getFuzzyMatchIndices(command.name, slashController.query)?.map((index) => index + 1)
           : undefined,
@@ -262,6 +319,7 @@ const GuidPage: React.FC = () => {
     conversation_id: draftConversationId,
     // Input state
     input: guidInput.input,
+    capabilityMentions: guidInput.capabilities,
     setInput: guidInput.setInput,
     files: guidInput.files,
     setFiles: guidInput.setFiles,
@@ -653,6 +711,7 @@ const GuidPage: React.FC = () => {
       onToggleSkill={handleToggleSkill}
       mcpServers={availableMcpServers}
       selectedMcpServerIds={guidSelectedMcpServerIds ?? []}
+      onSpecifyCapabilities={() => setCapabilityPickerOpen(true)}
       onToggleMcpServer={handleToggleMcpServer}
       speechInputNode={
         <SpeechInputButton onLiveTranscript={handleLiveTranscript} onTranscript={handleSpeechTranscript} />
@@ -671,7 +730,7 @@ const GuidPage: React.FC = () => {
       loading={false}
       onHoverItem={slashController.setActiveIndex}
       onSelectItem={(item) => {
-        const targetIndex = slashController.filteredCommands.findIndex((command) => command.name === item.key);
+        const targetIndex = slashMenuItems.findIndex((command) => command.key === item.key);
         if (targetIndex >= 0) {
           slashController.onSelectByIndex(targetIndex);
         }
@@ -682,6 +741,21 @@ const GuidPage: React.FC = () => {
 
   return (
     <ConfigProvider getPopupContainer={() => guidContainerRef.current || document.body}>
+      <CapabilityPicker
+        scope={capabilityPickerOpen ? 'message' : null}
+        commands={guidCapabilityCommands}
+        onClose={() => setCapabilityPickerOpen(false)}
+        onSaved={() => {}}
+        capabilities={{
+          revision: 0,
+          skill_ids: selectedSkillNames,
+          mcp_ids: guidSelectedMcpServerIds ?? [],
+          mcp_statuses: [],
+          supports_session_update: false,
+          supports_turn_selection: agentSelection.selectedAssistantBackend === 'aionrs',
+        }}
+        onSelect={(command) => slashController.onSelectCommand(command, { start: caretPosition, end: caretPosition })}
+      />
       <div ref={guidContainerRef} className={styles.guidContainer}>
         <div className={styles.guidLayout}>
           <div className={styles.heroHeader}>
@@ -696,6 +770,10 @@ const GuidPage: React.FC = () => {
           />
 
           <GuidInputCard
+            capabilities={guidInput.capabilities}
+            onCapabilitiesChange={guidInput.setCapabilities}
+            onCaretChange={setCaretPosition}
+            onSlashEnabledChange={setSlashEnabled}
             draftId={draftConversationId}
             promptRequest={promptRequest}
             disabled={guidInput.loading}

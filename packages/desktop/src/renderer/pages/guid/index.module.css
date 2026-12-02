@@ -683,3 +683,44 @@
     max-width: 100px;
   }
 }
+.capabilityEditor {
+  position: relative;
+}
+
+.capabilityOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  pointer-events: none;
+  color: var(--color-text-1);
+}
+
+.capabilityTextarea {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--color-text-1);
+}
+
+.capabilityToken {
+  background: var(--color-primary-light-1);
+  color: rgb(var(--primary-6));
+  border-radius: 4px;
+}
+
+.capabilityRemove:global(.arco-btn) {
+  pointer-events: auto;
+  display: inline;
+  font: inherit;
+  line-height: inherit;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  vertical-align: baseline;
+}

@@ -68,7 +68,7 @@ const {
     resetLocalGate: vi.fn(),
   },
   useConversationCommandQueueSpy: vi.fn(),
-  enqueueMock: vi.fn(),
+  enqueueMock: vi.fn().mockReturnValue({ id: 'queued' }),
   removeMock: vi.fn(),
   prioritizeMock: vi.fn(),
   commandQueuePanelPropsSpy: vi.fn(),
@@ -775,7 +775,12 @@ describe('AcpSendBox', () => {
         props.onAddToDraft?.();
       });
 
-      expect(enqueueMock).toHaveBeenCalledWith({ input: 'hello world', files: [] });
+      expect(enqueueMock).toHaveBeenCalledWith({
+        input: 'hello world',
+        files: [],
+        sessions: undefined,
+        capabilityMentions: [],
+      });
       expect(sendMessageInvokeMock).not.toHaveBeenCalled();
       expect(clearFilesMock).toHaveBeenCalled();
       // setContent('') clears the draft the same way a send would.
@@ -961,7 +966,12 @@ describe('AcpSendBox', () => {
       });
 
       expect(removeMock).toHaveBeenCalledWith('q1');
-      expect(enqueueMock).toHaveBeenCalledWith({ input: 'queued draft', files: [], sessions: undefined });
+      expect(enqueueMock).toHaveBeenCalledWith({
+        input: 'queued draft',
+        files: [],
+        sessions: undefined,
+        capabilityMentions: undefined,
+      });
       expect(prioritizeMock).toHaveBeenCalledWith('restored-1');
     });
 
@@ -989,6 +999,7 @@ describe('AcpSendBox', () => {
         input: 'queued draft',
         files: [],
         sessions: [{ id: 'conv_target' }],
+        capabilityMentions: undefined,
       });
     });
   });

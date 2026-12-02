@@ -140,6 +140,7 @@ vi.mock('@/renderer/utils/ui/clipboard', () => ({
 }));
 
 vi.mock('@arco-design/web-react', () => ({
+  Tag: ({ children, title }: { children?: React.ReactNode; title?: string }) => <span title={title}>{children}</span>,
   Alert: () => null,
   Message: {
     error: vi.fn(),
@@ -166,6 +167,38 @@ const fileMetadata = (path: string) => ({
 });
 
 describe('MessageText attachment paths', () => {
+  it('shows historical send-time names and every observed MCP result independently of current configuration', () => {
+    const message: IMessageText = {
+      id: 'ccs-message',
+      msg_id: 'ccs-message',
+      conversation_id: 'conv-ccs',
+      type: 'text',
+      position: 'right',
+      content: {
+        content: 'original body',
+        capability_mentions: [
+          {
+            kind: 'mcp',
+            key: 'server-id',
+            name: 'Old server name',
+            start: 0,
+            end: 1,
+            temporary: true,
+            status: 'used',
+            calls: [
+              { tool: 'lookup', status: 'failed' },
+              { tool: 'search', status: 'used' },
+            ],
+          },
+        ],
+      },
+    };
+    render(<MessageText message={message} />);
+    const receipts = screen.getByTestId('message-capabilities');
+    expect(receipts).toHaveTextContent('Old server name');
+    expect(receipts).toHaveTextContent('lookup: conversation.capabilities.status.failed');
+    expect(receipts).toHaveTextContent('search: conversation.capabilities.status.used');
+  });
   beforeEach(() => {
     mockFilePreview.mockClear();
     vi.mocked(copyText).mockClear();

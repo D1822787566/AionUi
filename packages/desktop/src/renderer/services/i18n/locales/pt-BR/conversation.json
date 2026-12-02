@@ -963,5 +963,26 @@
       "PROMPT_SYNC_TIMEOUT": "A sincronização expirou. O último cache válido foi preservado.",
       "PLATFORM_UNAVAILABLE": "A plataforma está temporariamente indisponível. O último cache válido foi preservado."
     }
+  },
+  "capabilities": {
+    "session": "Capacidades da conversa",
+    "message": "Usar nesta mensagem",
+    "temporary": "Temporário para esta mensagem",
+    "search": "Buscar Skill ou MCP",
+    "directoryFailed": "Não foi possível carregar o catálogo de capacidades. Tente novamente.",
+    "unsupported": "Este backend ainda não oferece alterações de capacidades durante a conversa ou por turno. A seleção atual é mantida.",
+    "busy": "Conclua a tarefa atual antes de salvar as capacidades.",
+    "saveFailed": "Não foi possível salvar as capacidades.",
+    "remove": "Remover {{name}}",
+    "otherCommands": "Outros comandos",
+    "labelChanged": "Uma etiqueta de capacidade foi alterada. Selecione a capacidade novamente.",
+    "status": {
+      "prepared": "Preparado",
+      "loaded": "Carregado",
+      "used": "Utilizado",
+      "not_used": "Não utilizado",
+      "failed": "Falhou"
+    },
+    "unavailable": "Indisponível no momento. Desmarque para remover desta conversa."
   }
 }

@@ -12,6 +12,7 @@ type HttpCall = {
 
 const httpBridgeMocks = vi.hoisted(() => {
   const calls: HttpCall[] = [];
+  const capabilityState = { supported: true };
   const provider =
     (method: HttpCall['method']) =>
     <Data, Params = undefined>(path: string | ((params: Params) => string), mapBody?: (params: Params) => unknown) => ({
@@ -23,13 +24,16 @@ const httpBridgeMocks = vi.hoisted(() => {
           path: resolvedPath,
           body: mapBody && params !== undefined ? mapBody(params as Params) : undefined,
         });
-        return true as Data;
+        return (
+          resolvedPath.endsWith('/capabilities') ? { supports_turn_selection: capabilityState.supported } : true
+        ) as Data;
       }),
     });
   const emitter = () => ({ on: vi.fn(() => vi.fn()), emit: vi.fn() });
 
   return {
     calls,
+    capabilityState,
     httpGet: provider('GET'),
     httpPost: provider('POST'),
     httpPut: provider('PUT'),
@@ -73,6 +77,50 @@ vi.mock('@/common/platform/bridge', () => ({
 describe('ipcBridge conversation adapter', () => {
   beforeEach(() => {
     httpBridgeMocks.calls.length = 0;
+    httpBridgeMocks.capabilityState.supported = true;
+  });
+
+  it('preserves explicit capability identities on the wire but not untrusted UI metadata', async () => {
+    const { conversation } = await import('@/common/adapter/ipcBridge');
+    await conversation.sendMessage.invoke({
+      conversation_id: 'ccs',
+      input: '🙂 [Skill · report ×]',
+      capabilityMentions: [{ kind: 'skill', key: 'report', name: 'report', start: 3, end: 21, temporary: true }],
+    });
+    expect(httpBridgeMocks.calls[0]).toMatchObject({ method: 'GET', path: '/api/conversations/ccs/capabilities' });
+    expect(httpBridgeMocks.calls[1]).toMatchObject({
+      method: 'POST',
+      body: {
+        content: '🙂 [Skill · report ×]',
+        capability_mentions: [{ kind: 'skill', key: 'report', start: 3, end: 21 }],
+      },
+    });
+  });
+  it('does not send specified capabilities to an unsupported backend', async () => {
+    const { conversation } = await import('@/common/adapter/ipcBridge');
+    httpBridgeMocks.capabilityState.supported = false;
+    await expect(
+      conversation.sendMessage.invoke({
+        conversation_id: 'external',
+        input: '[MCP · server ×]',
+        capabilityMentions: [{ kind: 'mcp', key: 'server-id', name: 'server', start: 0, end: 16 }],
+      })
+    ).rejects.toThrow('CAPABILITY_UNSUPPORTED');
+    expect(httpBridgeMocks.calls.some((call) => call.method === 'POST')).toBe(false);
+  });
+  it('saves an explicit empty conversation selection with its expected revision', async () => {
+    const { conversation } = await import('@/common/adapter/ipcBridge');
+    await conversation.updateCapabilities.invoke({
+      conversation_id: 'ccs',
+      expected_revision: 7,
+      skill_ids: [],
+      mcp_ids: [],
+    });
+    expect(httpBridgeMocks.calls).toContainEqual({
+      method: 'PUT',
+      path: '/api/conversations/ccs/capabilities',
+      body: { expected_revision: 7, skill_ids: [], mcp_ids: [] },
+    });
   });
 
   it('deletes conversations through the standard conversation endpoint', async () => {

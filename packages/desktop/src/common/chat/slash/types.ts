@@ -29,7 +29,7 @@ export type SlashCommandCompletionBehavior = 'normal' | 'neutral_tip_on_empty';
  * - `builtin`: Built into the application
  * - `skill`: A skill loaded into the current conversation
  */
-export type SlashCommandSource = 'acp' | 'builtin' | 'skill';
+export type SlashCommandSource = 'acp' | 'builtin' | 'skill' | 'mcp';
 
 /**
  * Live ACP available_commands payload as it appears on the websocket stream.
@@ -75,6 +75,12 @@ export interface SlashCommandItem {
   kind: SlashCommandKind;
   /** Where the command comes from */
   source: SlashCommandSource;
+  /** When present, selecting this item creates a structured send-time mention. */
+  capability?: {
+    kind: 'skill' | 'mcp';
+    key: string;
+    temporary?: boolean;
+  };
   /** Optional keyboard hint (e.g., "⌘O") */
   hint?: string;
   /** Optional override for how selection behaves in the slash menu */

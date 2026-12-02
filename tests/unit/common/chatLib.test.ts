@@ -300,6 +300,33 @@ describe('normalizeAgentStreamError', () => {
 });
 
 describe('normalizeTextMessageContent', () => {
+  it('keeps the message readable when old history contains malformed capability metadata', () => {
+    const message = normalizeTextMessageContent({
+      content: 'original text',
+      capability_mentions: [null, { kind: 'mcp', key: 'x', name: 'x', status: 'used', calls: [null] }],
+    });
+    expect(message.content).toBe('original text');
+    expect(message.capability_mentions).toEqual([]);
+  });
+  it('keeps send-time capability names and real tool receipts through JSON history normalization', () => {
+    const receipts = [
+      {
+        kind: 'mcp',
+        key: 'server-id',
+        name: 'Old server name',
+        start: 3,
+        end: 25,
+        temporary: true,
+        status: 'failed',
+        tool: 'lookup',
+        calls: [{ tool: 'lookup', status: 'failed' }],
+        reason: 'MCP returned an error',
+      },
+    ];
+    const normalized = normalizeTextMessageContent(JSON.stringify({ content: 'body', capability_mentions: receipts }));
+    expect(normalized.capability_mentions).toEqual(receipts);
+    expect(normalizeTextMessageContent('legacy text').capability_mentions).toBeUndefined();
+  });
   it('normalizes snake_case team metadata from an object payload', () => {
     expect(
       normalizeTextMessageContent({

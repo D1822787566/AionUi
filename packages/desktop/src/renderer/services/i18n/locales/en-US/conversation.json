@@ -957,5 +957,26 @@
       "PROMPT_SYNC_TIMEOUT": "Sync timed out. The last valid cache is preserved.",
       "PLATFORM_UNAVAILABLE": "The platform is temporarily unavailable. The last valid cache is preserved."
     }
+  },
+  "capabilities": {
+    "session": "Conversation capabilities",
+    "message": "Use for this message",
+    "temporary": "Temporary for this message",
+    "search": "Search Skill or MCP",
+    "directoryFailed": "Capability directory could not be loaded. Retry before selecting.",
+    "unsupported": "This backend has no verified conversation/turn capability updates. The existing selection is unchanged.",
+    "busy": "Finish the current task before saving conversation capabilities.",
+    "saveFailed": "Capabilities could not be saved.",
+    "remove": "Remove {{name}}",
+    "status": {
+      "prepared": "Prepared",
+      "loaded": "Loaded",
+      "used": "Used",
+      "not_used": "Not used",
+      "failed": "Failed"
+    },
+    "otherCommands": "Other commands",
+    "labelChanged": "A capability label changed. Select the capability again to use it.",
+    "unavailable": "Currently unavailable. Uncheck to remove it from this conversation."
   }
 }

@@ -1,3 +1,4 @@
+import type { CapabilityMention } from '@/common/chat/slash/capabilities';
 import { useCallback, useEffect, useRef } from 'react';
 import useSWR from 'swr';
 import type { FileOrFolderItem } from '@/renderer/utils/file/fileTypes';
@@ -9,18 +10,21 @@ type Draft =
       content: string;
       atPath: Array<string | FileOrFolderItem>;
       uploadFile: string[];
+      capabilityMentions?: CapabilityMention[];
     }
   | {
       _type: 'codex';
       content: string;
       atPath: Array<string | FileOrFolderItem>;
       uploadFile: string[];
+      capabilityMentions?: CapabilityMention[];
     }
   | {
       _type: 'aionrs';
       content: string;
       atPath: Array<string | FileOrFolderItem>;
       uploadFile: string[];
+      capabilityMentions?: CapabilityMention[];
     };
 
 /**

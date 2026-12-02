@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { CapabilityMention } from '@/common/chat/slash/capabilities';
 import { ipcBridge } from '@/common';
 import { type ChatFileRef, chatFileRefPath } from '@/common/types/chatFile';
 import type { IMcpServer, TProviderWithModel } from '@/common/config/storage';
@@ -22,6 +23,7 @@ export type GuidSendDeps = {
   conversation_id: string;
   // Input state
   input: string;
+  capabilityMentions?: CapabilityMention[];
   setInput: React.Dispatch<React.SetStateAction<string>>;
   files: ChatFileRef[];
   setFiles: React.Dispatch<React.SetStateAction<ChatFileRef[]>>;
@@ -72,6 +74,7 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
   const {
     conversation_id,
     input,
+    capabilityMentions,
     setInput,
     files,
     setFiles,
@@ -221,6 +224,7 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
         if (input.trim()) {
           const initialMessage = {
             input,
+            capabilityMentions,
             files: files.length > 0 ? files : undefined,
           };
           sessionStorage.setItem(`aionrs_initial_message_${conversation.id}`, JSON.stringify(initialMessage));
@@ -277,6 +281,7 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
       if (input.trim()) {
         const initialMessage = {
           input,
+          capabilityMentions,
           files: files.length > 0 ? files : undefined,
         };
         sessionStorage.setItem(`acp_initial_message_${conversation.id}`, JSON.stringify(initialMessage));
@@ -290,6 +295,7 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
     }
   }, [
     input,
+    capabilityMentions,
     files,
     dir,
     selectedAssistantId,

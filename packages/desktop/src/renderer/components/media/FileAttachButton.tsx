@@ -97,10 +97,14 @@ const FileAttachButton: React.FC<FileAttachButtonProps> = ({
   );
   const descriptionByName = new Map((skillIndex ?? []).map((s) => [s.name, s.description]));
 
-  const handleSkillClick = useCallback((name: string) => {
-    setOpen(false);
-    emitter.emit('sendbox.fill', `/${name} `);
-  }, []);
+  const handleSkillClick = useCallback(
+    (_name: string) => {
+      setOpen(false);
+      if (conversationContext?.conversation_id)
+        emitter.emit('sendbox.capabilities.open', 'message', conversationContext.conversation_id);
+    },
+    [conversationContext?.conversation_id]
+  );
 
   const handleOpenMcpSettings = useCallback(() => {
     setOpen(false);
@@ -131,18 +135,6 @@ const FileAttachButton: React.FC<FileAttachButtonProps> = ({
   const hasSkills = skillNames.length > 0;
   const hasMcpServers = mcpStatuses.length > 0;
   const plusIcon = <Plus theme='outline' size='14' strokeWidth={2} fill={iconColors.primary} />;
-
-  if (isDesktop && !hasSkills && !hasMcpServers) {
-    return (
-      <Button
-        type='secondary'
-        shape='circle'
-        icon={plusIcon}
-        onClick={openFileSelector}
-        data-testid='aionrs-attach-folder-btn'
-      />
-    );
-  }
 
   const cardStyle: React.CSSProperties = {
     backgroundColor: 'var(--color-bg-2, #fff)',
@@ -223,6 +215,21 @@ const FileAttachButton: React.FC<FileAttachButtonProps> = ({
 
   const menu = (
     <div style={cardStyle} onClick={(e) => e.stopPropagation()}>
+      {(['session', 'message'] as const).map((scope) => (
+        <Button
+          key={scope}
+          type='text'
+          long
+          className='text-left!'
+          onClick={() => {
+            setOpen(false);
+            if (conversationContext?.conversation_id)
+              emitter.emit('sendbox.capabilities.open', scope, conversationContext.conversation_id);
+          }}
+        >
+          {t(scope === 'session' ? 'conversation.capabilities.session' : 'conversation.capabilities.message')}
+        </Button>
+      ))}
       {/* Loaded items stay above file actions so the session snapshot is visible */}
       {(hasMcpServers || hasSkills) && (
         <>
