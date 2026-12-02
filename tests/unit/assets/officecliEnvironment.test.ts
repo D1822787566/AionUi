@@ -82,29 +82,6 @@ describe('bundled OfficeCLI environment', () => {
     expect(env).toEqual({ PATH: 'system' });
   });
 
-  it('keeps file.prepare explicit when development has no OfficeCLI bundle', () => {
-    const env: NodeJS.ProcessEnv = { PATH: 'system' };
-    expect(configureBundledOfficecliEnvironment(tmpdir(), { platform: 'win32', arch: 'x64', env })).toBeNull();
-    expect(env).toEqual({
-      PATH: 'system',
-      AIONUI_FILE_PREPARE_HOME: join(tmpdir(), 'bundled-file-prepare', 'win32-x64'),
-    });
-  });
-
-  it('replaces an inherited file.prepare override with the host resource directory', () => {
-    const { root } = fixture();
-    const env: NodeJS.ProcessEnv = { AIONUI_FILE_PREPARE_HOME: 'C:\\unmanaged', PATH: 'system' };
-    configureBundledOfficecliEnvironment(root, { platform: 'win32', arch: 'x64', env, required: true });
-    expect(env.AIONUI_FILE_PREPARE_HOME).toBe(join(root, 'bundled-file-prepare', 'win32-x64'));
-  });
-
-  it('keeps a missing packaged SCP bundle explicit instead of finding system SCP', () => {
-    const { root } = fixture();
-    const env: NodeJS.ProcessEnv = {};
-    configureBundledOfficecliEnvironment(root, { platform: 'win32', arch: 'x64', env, required: true });
-    expect(env.AIONUI_FILE_PREPARE_HOME).toBe(join(root, 'bundled-file-prepare', 'win32-x64'));
-  });
-
   it('passes the bundled HSSF directory to the backend without requiring system Java', () => {
     const { root, binary } = fixture();
     const hssfHome = join(dirname(binary), 'hssf');

@@ -122,8 +122,6 @@ win:
     # Only Windows x64 carries an OfficeCLI bundle in this iteration.
     - from: resources/bundled-officecli/win32-${arch}
       to: bundled-officecli/win32-${arch}
-    - from: resources/bundled-file-prepare/win32-${arch}
-      to: bundled-file-prepare/win32-${arch}
   target:
     - nsis
     #    - msi

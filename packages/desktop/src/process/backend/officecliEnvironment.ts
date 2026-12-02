@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-/** Make the pinned OfficeCLI, HSSF and file.prepare resources available to AionCore and its agents. */
+/** Make the pinned OfficeCLI and HSSF resources available to AionCore and its agents. */
 export function configureBundledOfficecliEnvironment(
   resourcesPath: string,
   options: {
@@ -13,8 +13,6 @@ export function configureBundledOfficecliEnvironment(
 ): string | null {
   const { required = false, platform = process.platform, arch = process.arch, env = process.env } = options;
   if (platform !== 'win32' || arch !== 'x64') return null;
-  // Keep the bundle explicit even when damaged: the backend must fail instead of resolving system SCP.
-  env.AIONUI_FILE_PREPARE_HOME = resolve(resourcesPath, 'bundled-file-prepare', 'win32-x64');
   const officecliPath = resolve(resourcesPath, 'bundled-officecli', 'win32-x64', 'officecli.exe');
   // A packaged app stays managed even if its bundle is damaged: never download a replacement.
   if (!required && !existsSync(join(dirname(officecliPath), 'manifest.json'))) return null;

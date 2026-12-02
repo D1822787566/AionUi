@@ -321,9 +321,6 @@ function recordPrepareCall(options) {
 }
 
 Module._load = function patchedLoad(request, parent, isMain) {
-  if (request === './prepare-file-prepare.js') {
-    return { prepareFilePrepare: (options) => recordPrepareCall({ ...options, tool: 'file.prepare' }) };
-  }
   if (request === './prepare-officecli.js') {
     return { prepareOfficecli: () => ({ prepared: true }), prepareHssf: () => ({ prepared: true }) };
   }
@@ -407,7 +404,6 @@ childProcess.execSync = function mockedExecSync(command) {
 
       const calls = JSON.parse(readFileSync(callsPath, 'utf8')) as Array<{ arch?: string } | null>;
       expect(calls).toContainEqual(expect.objectContaining({ arch: expectedArch }));
-      expect(calls).toContainEqual(expect.objectContaining({ tool: 'file.prepare', arch: expectedArch }));
       const builderCalls = JSON.parse(readFileSync(builderCallsPath, 'utf8')) as string[];
       expect(builderCalls).toHaveLength(retryUnsigned ? 2 : 1);
       expect(builderCalls.every((command) => !command.includes('signAndEditExecutable=false'))).toBe(true);
