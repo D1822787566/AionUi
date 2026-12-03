@@ -31,6 +31,9 @@ vi.mock('@/common', () => ({
       turnCompleted: {
         on: vi.fn().mockReturnValue(() => {}),
       },
+      capabilitiesChanged: {
+        on: vi.fn().mockReturnValue(() => {}),
+      },
     },
     database: {
       getConversationMessages: {
