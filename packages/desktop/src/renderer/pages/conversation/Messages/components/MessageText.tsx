@@ -16,6 +16,9 @@ import { iconColors } from '@/renderer/styles/colors';
 import { Alert, Message, Tooltip } from '@arco-design/web-react';
 import { Copy } from '@icon-park/react';
 import classNames from 'classnames';
+import { InteractiveAnswerContext } from '@/renderer/components/Markdown/InteractiveAnswer/context';
+import { withInteractiveSummaries } from '@/common/chat/interactive/summary';
+import { interactiveSourceLines } from '@/common/chat/interactive/sourceLines';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { copyText } from '@/renderer/utils/ui/clipboard';
@@ -164,6 +167,11 @@ const MessageText: React.FC<{
       )
     : visibleText;
   const { data, json } = useFormatContent(renderedText);
+  const interactiveLines = useMemo(
+    () => interactiveSourceLines(message.content.content, renderedText),
+    [message.content.content, renderedText]
+  );
+  const hasInteractiveBlocks = !isUserMessage && !isTeammateMessage && Object.keys(interactiveLines).length > 0;
   const shouldRenderPlainText = isUserMessage || Boolean(contextResetNotice);
   const conversationContext = useConversationContextSafe();
   const forkConversation = useForkConversation(conversationContext?.conversation_id);
@@ -185,7 +193,9 @@ const MessageText: React.FC<{
     const fileList = files.length ? `Files:\n${files.map((path) => `- ${path}`).join('\n')}\n\n` : '';
     // An AI turn split by tool calls / thinking stores several text messages;
     // the row sits on the last one but must copy the whole reply.
-    const textToCopy = turnTexts?.length ? buildTurnClipboardText(turnTexts) : fileList + baseText;
+    const textToCopy = withInteractiveSummaries(
+      turnTexts?.length ? buildTurnClipboardText(turnTexts) : fileList + baseText
+    );
     copyText(textToCopy)
       .then(() => {
         setShowCopyAlert(true);
@@ -236,7 +246,11 @@ const MessageText: React.FC<{
 
   return (
     <>
-      <div className={classNames('min-w-0 flex flex-col group', isUserMessage ? 'items-end' : 'items-start')}>
+      <div
+        className={classNames('min-w-0 flex flex-col group', isUserMessage ? 'items-end' : 'items-start', {
+          'w-full': hasInteractiveBlocks,
+        })}
+      >
         {cronMeta && <MessageCronBadge meta={cronMeta} />}
         {message.content.capability_mentions?.length ? (
           <div className='flex flex-wrap gap-4px mb-4px' data-testid='message-capabilities'>
@@ -357,9 +371,22 @@ const MessageText: React.FC<{
             </CollapsibleContent>
           ) : (
             <div data-testid='message-text-content'>
-              <MarkdownView codeStyle={CODE_STYLE} onLocalFileLink={handleLocalFileLink}>
-                {data}
-              </MarkdownView>
+              <InteractiveAnswerContext.Provider
+                value={
+                  !isTeammateMessage && conversationContext
+                    ? {
+                        conversation: conversationContext.conversation_id,
+                        message: message.id,
+                        settled: message.status === 'finish',
+                        sourceLines: interactiveLines,
+                      }
+                    : null
+                }
+              >
+                <MarkdownView codeStyle={CODE_STYLE} onLocalFileLink={handleLocalFileLink}>
+                  {data}
+                </MarkdownView>
+              </InteractiveAnswerContext.Provider>
             </div>
           )}
         </div>

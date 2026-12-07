@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { convertLatexDelimiters } from '@renderer/utils/chat/latexDelimiters';
 import LocalImageView from '@renderer/components/media/LocalImageView';
 import CodeBlock from './CodeBlock';
+import { InteractiveAnswerContext } from './InteractiveAnswer/context';
 import LocalFileLink from './LocalFileLink';
 import ShadowView from './ShadowView';
 import { MARKDOWN_REMARK_PLUGINS, MarkdownTable, MarkdownTd } from './markdownComponents';
@@ -48,6 +49,7 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
   ({ hiddenCodeCopyButton, codeStyle, className, onRef, onLocalFileLink, allowHtml, children: childrenProp }) => {
     const { t } = useTranslation();
     const preview = useOptionalPreviewContext();
+    const interactiveContext = React.useContext(InteractiveAnswerContext);
 
     const normalizedChildren = useMemo(() => {
       if (typeof childrenProp === 'string') {
@@ -83,6 +85,18 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
     // unmounts/remounts all custom components → hooks & DOM state are lost.
     const components = useMemo(
       () => ({
+        pre: ({ node: _node, children, ...rest }: Record<string, unknown>) => {
+          const code = React.Children.toArray(children as React.ReactNode)[0];
+          const isInteractive =
+            interactiveContext &&
+            React.isValidElement<{ className?: string }>(code) &&
+            /(?:^|\s)language-dsh-ui(?:\s|$)/.test(code.props.className ?? '');
+          return isInteractive ? (
+            <div>{children as React.ReactNode}</div>
+          ) : (
+            <pre {...(rest as React.HTMLAttributes<HTMLPreElement>)}>{children as React.ReactNode}</pre>
+          );
+        },
         span: ({ node: _node, className: cn, children: ch, ...rest }: Record<string, unknown>) => (
           <span {...(rest as React.HTMLAttributes<HTMLSpanElement>)} className={cn as string}>
             {ch as React.ReactNode}
@@ -122,7 +136,7 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
           return <img {...imgProps} alt={imgProps.alt || ''} />;
         },
       }),
-      [codeStyle, hiddenCodeCopyButton, handleLinkClick, onLocalFileLink]
+      [codeStyle, hiddenCodeCopyButton, handleLinkClick, onLocalFileLink, !!interactiveContext]
     );
 
     const rehypePlugins = useMemo(() => (allowHtml ? [rehypeRaw, rehypeKatex] : [rehypeKatex]), [allowHtml]);

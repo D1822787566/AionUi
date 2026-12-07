@@ -978,5 +978,11 @@
     "otherCommands": "Other commands",
     "labelChanged": "A capability label changed. Select the capability again to use it.",
     "unavailable": "Currently unavailable. Uncheck to remove it from this conversation."
+  },
+  "interactive": {
+    "title": "Interactive answers",
+    "hint": "Applies to the next request in this conversation. New conversations use text. Do not enter passwords or API keys.",
+    "unavailable": "Enable a compatible plugin and use the built-in aionrs/managed model backend. Other backends are not verified.",
+    "failed": "Could not save conversation mode."
   }
 }

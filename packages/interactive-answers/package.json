@@ -1,0 +1,10 @@
+{
+  "name": "@aionui/interactive-answers",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Optional offline dsh-ui answer renderer; not imported by the desktop startup bundle",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  }
+}

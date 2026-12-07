@@ -97,5 +97,18 @@
   "requestDetails": "요청 내용:",
   "delivery": {
     "pending": "읽지 않음"
+  },
+  "interactive": {
+    "summary": "Static data summary (not a model-generated conclusion)",
+    "submit": "제출",
+    "failed": "The renderer did not load. The original answer is preserved.",
+    "unsaved": "Changes are not saved. Retry before leaving.",
+    "actionFailed": "Submission failed or the model is busy. Inputs are preserved.",
+    "readOnly": "읽기 전용",
+    "loading": "Loading local renderer…",
+    "sending": "Submitting to the original conversation…",
+    "fallback": "Interactive rendering is unavailable. Text and static data remain readable.",
+    "retrySave": "저장 재시도",
+    "raw": "원본 JSON 보기"
   }
 }

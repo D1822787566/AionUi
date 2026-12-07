@@ -1591,5 +1591,26 @@
       "tested": "Connection OK",
       "written": "opencode config written"
     }
+  },
+  "plugins": {
+    "title": "Керування плагінами",
+    "description": "Import an offline ZIP package. Installation, enablement and conversation use are separate. Uninstalling preserves history and interaction state.",
+    "install": "Імпорт локального пакета",
+    "installTitle": "Install or replace plugin",
+    "replaceConfirm": "Install this local program package? An existing plugin is replaced only after validation. No downloads or install scripts run.",
+    "uninstall": "Видалити",
+    "uninstallConfirm": "Remove the plugin program? Chat history and saved interaction state will be kept.",
+    "enabled": "Увімкнено",
+    "disabled": "Вимкнено",
+    "ready": "Ресурси перевірено",
+    "invalid": "Недоступно",
+    "legacy": "Наявне розширення",
+    "settings": "Налаштування",
+    "empty": "No plugins installed. Import a local ZIP package.",
+    "saved": "Операцію завершено",
+    "failed": "Помилка операції",
+    "tooLarge": "Archive exceeds 16 MiB.",
+    "payload": "Payload SHA-256",
+    "noSettings": "Додаткових налаштувань немає."
   }
 }

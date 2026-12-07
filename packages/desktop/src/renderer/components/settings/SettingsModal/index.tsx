@@ -22,6 +22,7 @@ import ExtensionSettingsTabContent from './contents/ExtensionSettingsTabContent'
 import ModelModalContent from './contents/ModelModalContent';
 import SystemModalContent from './contents/SystemModalContent';
 import ToolsModalContent from './contents/ToolsModalContent';
+import PluginManagement from '@/renderer/pages/settings/ExtensionSettingsPage/PluginManagement';
 import WebuiModalContent from './contents/WebuiModalContent';
 import { SettingsTabNavigateProvider, SettingsViewModeProvider } from './settingsViewContext';
 import { LEGACY_ANCHOR_REMAP } from '@/renderer/pages/settings/components/SettingsSider';
@@ -55,7 +56,7 @@ const RESIZE_DEBOUNCE_DELAY = 150;
 /**
  * 内置设置标签页类型 / Built-in settings tab type
  */
-export type BuiltinSettingTab = 'model' | 'agent' | 'tools' | 'webui' | 'system' | 'about';
+export type BuiltinSettingTab = 'model' | 'agent' | 'tools' | 'webui' | 'plugins' | 'system' | 'about';
 
 /**
  * 设置标签页类型（内置 + 扩展）/ Settings tab type (built-in + extension)
@@ -212,6 +213,11 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onCancel, defaul
 
     builtinItems.push(
       {
+        key: 'plugins',
+        label: t('settings.plugins.title'),
+        icon: <Puzzle theme='outline' size='20' fill={iconColors.secondary} />,
+      },
+      {
         key: 'system',
         label: t('settings.system'),
         icon: <Computer theme='outline' size='20' fill={iconColors.secondary} />,
@@ -308,6 +314,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onCancel, defaul
         return <ToolsModalContent />;
       case 'webui':
         return <WebuiModalContent />;
+      case 'plugins':
+        return <PluginManagement embedded />;
       case 'system':
         return <SystemModalContent />;
       case 'about':

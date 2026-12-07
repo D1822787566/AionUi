@@ -97,5 +97,18 @@
   "requestDetails": "請求內容：",
   "delivery": {
     "pending": "未讀"
+  },
+  "interactive": {
+    "summary": "靜態資料摘要（不是模型產生的結論）",
+    "submit": "提交",
+    "failed": "互動繪製器載入失敗，原始回答已保留。",
+    "unsaved": "目前修改尚未儲存，請在離開回答前重試。",
+    "actionFailed": "提交失敗或模型忙碌，已保留輸入。",
+    "readOnly": "唯讀資料檢視",
+    "loading": "正在載入本機繪製器…",
+    "sending": "正在提交到原對話…",
+    "fallback": "目前無法使用互動繪製，文字與靜態資料仍可閱讀。",
+    "retrySave": "重試儲存",
+    "raw": "檢視原始 JSON"
   }
 }

@@ -1578,5 +1578,26 @@
       "tested": "Connection OK",
       "written": "opencode config written"
     }
+  },
+  "plugins": {
+    "title": "外掛管理",
+    "description": "匯入完整的離線本機 ZIP 套件。安裝、啟用和對話內使用分別生效；解除安裝保留聊天記錄與互動狀態。",
+    "install": "匯入本機套件",
+    "installTitle": "安裝或替換外掛",
+    "replaceConfirm": "確認安裝這個本機程式套件？外掛已存在時，新套件驗證通過後才替換，不執行安裝指令碼或連網下載。",
+    "uninstall": "解除安裝",
+    "uninstallConfirm": "確認移除外掛程式？聊天記錄與已儲存的互動狀態將保留。",
+    "enabled": "已啟用",
+    "disabled": "已停用",
+    "ready": "資源已驗證",
+    "invalid": "無法使用",
+    "legacy": "現有擴充功能",
+    "settings": "設定",
+    "empty": "尚未安裝外掛，可匯入本機 ZIP 套件。",
+    "saved": "外掛操作已完成",
+    "failed": "外掛操作失敗",
+    "tooLarge": "外掛壓縮套件超過 16 MiB 上限。",
+    "payload": "承載內容 SHA-256",
+    "noSettings": "此外掛沒有自訂設定。"
   }
 }

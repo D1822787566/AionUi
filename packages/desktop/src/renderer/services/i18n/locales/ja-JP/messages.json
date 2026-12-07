@@ -97,5 +97,18 @@
   "requestDetails": "リクエスト内容:",
   "delivery": {
     "pending": "未読"
+  },
+  "interactive": {
+    "summary": "Static data summary (not a model-generated conclusion)",
+    "submit": "送信",
+    "failed": "The renderer did not load. The original answer is preserved.",
+    "unsaved": "Changes are not saved. Retry before leaving.",
+    "actionFailed": "Submission failed or the model is busy. Inputs are preserved.",
+    "readOnly": "読み取り専用",
+    "loading": "Loading local renderer…",
+    "sending": "Submitting to the original conversation…",
+    "fallback": "Interactive rendering is unavailable. Text and static data remain readable.",
+    "retrySave": "保存を再試行",
+    "raw": "元の JSON を表示"
   }
 }

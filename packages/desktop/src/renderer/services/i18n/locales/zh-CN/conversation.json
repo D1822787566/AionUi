@@ -978,5 +978,11 @@
     "otherCommands": "其他命令",
     "labelChanged": "能力标签已被改动，请重新选择要指定的能力。",
     "unavailable": "能力当前不可用；取消勾选可从会话中移除。"
+  },
+  "interactive": {
+    "title": "交互式回答",
+    "hint": "作用于本会话的下一次请求，新会话默认文字。请勿在表单中输入密码或 API Key。",
+    "unavailable": "请启用兼容插件，并使用内置 aionrs／托管模型链路；其他后端尚未验证。",
+    "failed": "会话模式保存失败。"
   }
 }

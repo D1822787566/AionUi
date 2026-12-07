@@ -1577,5 +1577,26 @@
       "tested": "连接正常",
       "written": "已写入 opencode 配置"
     }
+  },
+  "plugins": {
+    "title": "插件管理",
+    "description": "导入完整的离线本地 ZIP 包。安装、启用和会话内使用分别生效；卸载保留聊天记录与交互状态。",
+    "install": "导入本地包",
+    "installTitle": "安装或替换插件",
+    "replaceConfirm": "确认安装这个本地程序包？如果插件已存在，新包校验通过后才替换，不执行安装脚本或联网下载。",
+    "uninstall": "卸载",
+    "uninstallConfirm": "确认移除插件程序？聊天记录与已保存的交互状态将保留。",
+    "enabled": "已启用",
+    "disabled": "已停用",
+    "ready": "资源已校验",
+    "invalid": "不可用",
+    "legacy": "已有扩展",
+    "settings": "设置",
+    "empty": "尚未安装插件，可导入本地 ZIP 包。",
+    "saved": "插件操作已完成",
+    "failed": "插件操作失败",
+    "tooLarge": "插件压缩包超过 16 MiB 上限。",
+    "payload": "载荷 SHA-256",
+    "noSettings": "这个插件没有自定义设置。"
   }
 }

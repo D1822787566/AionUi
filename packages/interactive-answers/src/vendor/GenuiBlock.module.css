@@ -1,0 +1,16 @@
+.block {
+  color: var(--text-primary);
+  font-family: inherit;
+}
+.banner {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.col {
+  display: flex;
+  flex-direction: column;
+}
+.reveal {
+  min-width: 0;
+}

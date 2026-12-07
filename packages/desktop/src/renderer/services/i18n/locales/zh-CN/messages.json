@@ -97,5 +97,18 @@
   "requestDetails": "请求内容：",
   "delivery": {
     "pending": "未读"
+  },
+  "interactive": {
+    "summary": "静态数据摘要（不是模型生成的结论）",
+    "submit": "提交",
+    "failed": "交互渲染器加载失败，原始回答已保留。",
+    "unsaved": "当前修改尚未保存，请在离开回答前重试。",
+    "actionFailed": "提交失败或模型忙碌，已保留输入。",
+    "readOnly": "只读数据视图",
+    "loading": "正在加载本地渲染器…",
+    "sending": "正在提交到原会话…",
+    "fallback": "当前交互渲染不可用，文字与静态数据仍可阅读。",
+    "retrySave": "重试保存",
+    "raw": "查看原始 JSON"
   }
 }

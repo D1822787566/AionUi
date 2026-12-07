@@ -1,0 +1,28 @@
+{
+  "repository": "https://github.com/omdsh-dev/dsh-genui",
+  "commit": "dbc4d872d5f886efedfd62bc4b8e53443145abd6",
+  "license": "MIT",
+  "sourceSha256": {
+    "GenuiBlock.tsx": "58543f2374834880287f7977976e01882d8dbb53401cb1177ad380912ae71730",
+    "spec.ts": "a7ef63602a961f8e9463adc29bfdd4f3aa89af2a2f5daccdc2d5d547e31a73e7",
+    "action-context.ts": "5259b9e1e4462738ed1ec7e87f40eddcfc7b0411ae3c7b0f405db0ee4da6f51e",
+    "computed.ts": "414ac614866bdd5e9524e9f3eb71c041e2d7f87b2c3583987f7d9288b82868a5",
+    "safe-math.ts": "5ea3518e45396d64d64147433de01fda21630a85278a1e91ff7ad793ecc8c69a",
+    "conditions.ts": "4e137af0c640516eab6ac04a8c69ac4983b868cafaf7d3eb5e55365827a27ffe",
+    "submission-registry.ts": "6dc0f07408721624b397ed0c254a91e2894c4538e0b675fc5f66c286f7ad9899",
+    "walk-spec.ts": "a925036f3b80cf51ee3b9df6b23af05ddf3beda970f2ebba8c3d757a9e43c848",
+    "interaction-store.ts": "492ff285137ea7c3f487276c8c85f23adaa6cdf1b1195e232f4bd0f099b31e6d",
+    "date-picker.ts": "9e347a0083abf96b8ffa5e4dffc18755328d50ae5ae758532e84daced8767228",
+    "map-data.ts": "08e958133ae187dee860eb20e71bae520fc3164eb3fe2e0d42c0a86f56e978db",
+    "table-details.ts": "dc44b3bccd9a2fb81bca98b6a3c4bed10ef971d63571c283a5ccbf53f715a3f8",
+    "genui-runtime/index.ts": "2d47e1809b2f617eddfa31e15cb31074ce4dadd4c3f1719ea175acf1d4aa1157",
+    "genui-runtime/limits.ts": "20501c1990bb0ed6cc529c2f359de4a68196db8b81280b4a7baebe06d1fee073",
+    "genui-runtime/schema.ts": "2f8a2079bffb700f33cc0c0b0d3e904b2d514474850d913eef0debdaea5592d5",
+    "genui-runtime/value-utils.ts": "98d110a6bd2de9034b6421b850d1a14cb4c2c4d65ccfab0ede8c4259c9c1ca48",
+    "i18n/runtime.ts": "84018e43e4453bf587ff309a1f7ab7d7365a8b26fb53ee8742b425d596da6e70",
+    "i18n/en.ts": "ecd0d26b315cb69c5012d616832b1f1786ca80fd5a8f828a553052f09aba0e3e",
+    "i18n/zh.ts": "44a087681a1b85d3fd67573d403036037a6f5457bfc13cacfae0fb2879b13c2e",
+    "blocks/state.ts": "3ec6aaff4879f57af45190684bc72fc6e670bdf7aad5d6848449a9bc89e6801f"
+  },
+  "adaptation": "Retained GenuiBlock state/computed shell; replaced rendering dispatcher, inline markup, telemetry, storage and CSS with offline host adapters. No DSH runtime or online components."
+}

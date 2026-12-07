@@ -1578,5 +1578,26 @@
       "tested": "Connection OK",
       "written": "opencode config written"
     }
+  },
+  "plugins": {
+    "title": "プラグイン管理",
+    "description": "Import an offline ZIP package. Installation, enablement and conversation use are separate. Uninstalling preserves history and interaction state.",
+    "install": "ローカルパッケージを読み込む",
+    "installTitle": "Install or replace plugin",
+    "replaceConfirm": "Install this local program package? An existing plugin is replaced only after validation. No downloads or install scripts run.",
+    "uninstall": "アンインストール",
+    "uninstallConfirm": "Remove the plugin program? Chat history and saved interaction state will be kept.",
+    "enabled": "有効",
+    "disabled": "無効",
+    "ready": "リソース検証済み",
+    "invalid": "利用不可",
+    "legacy": "既存の拡張",
+    "settings": "設定",
+    "empty": "No plugins installed. Import a local ZIP package.",
+    "saved": "操作完了",
+    "failed": "操作失敗",
+    "tooLarge": "Archive exceeds 16 MiB.",
+    "payload": "Payload SHA-256",
+    "noSettings": "カスタム設定はありません。"
   }
 }

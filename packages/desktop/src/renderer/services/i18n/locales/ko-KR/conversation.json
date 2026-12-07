@@ -978,5 +978,11 @@
       "failed": "실패"
     },
     "unavailable": "현재 사용할 수 없습니다. 선택을 해제하면 대화에서 제거됩니다."
+  },
+  "interactive": {
+    "title": "대화형 답변",
+    "hint": "Applies to the next request in this conversation. New conversations use text. Do not enter passwords or API keys.",
+    "unavailable": "Enable a compatible plugin and use the built-in aionrs/managed model backend. Other backends are not verified.",
+    "failed": "Could not save conversation mode."
   }
 }

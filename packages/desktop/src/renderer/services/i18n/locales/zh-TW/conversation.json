@@ -978,5 +978,11 @@
     "otherCommands": "其他命令",
     "labelChanged": "能力標籤已變動，請重新選擇要指定的能力。",
     "unavailable": "能力目前不可用；取消勾選可從會話中移除。"
+  },
+  "interactive": {
+    "title": "互動式回答",
+    "hint": "作用於本對話的下一次請求，新對話預設文字。請勿在表單中輸入密碼或 API Key。",
+    "unavailable": "請啟用相容外掛，並使用內建 aionrs／受管理模型鏈路；其他後端尚未驗證。",
+    "failed": "對話模式儲存失敗。"
   }
 }

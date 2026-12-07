@@ -978,5 +978,11 @@
       "failed": "ناموفق"
     },
     "unavailable": "اکنون در دسترس نیست. برای حذف از این گفتگو، انتخاب را بردارید."
+  },
+  "interactive": {
+    "title": "پاسخ‌های تعاملی",
+    "hint": "Applies to the next request in this conversation. New conversations use text. Do not enter passwords or API keys.",
+    "unavailable": "Enable a compatible plugin and use the built-in aionrs/managed model backend. Other backends are not verified.",
+    "failed": "Could not save conversation mode."
   }
 }

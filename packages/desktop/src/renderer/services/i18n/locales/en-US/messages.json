@@ -97,5 +97,18 @@
   "requestDetails": "Request details:",
   "delivery": {
     "pending": "Unread"
+  },
+  "interactive": {
+    "summary": "Static data summary (not a model-generated conclusion)",
+    "submit": "Submit",
+    "failed": "The renderer did not load. The original answer is preserved.",
+    "unsaved": "Changes are not saved. Retry before leaving.",
+    "actionFailed": "Submission failed or the model is busy. Inputs are preserved.",
+    "readOnly": "Read-only data view",
+    "loading": "Loading local renderer…",
+    "sending": "Submitting to the original conversation…",
+    "fallback": "Interactive rendering is unavailable. Text and static data remain readable.",
+    "retrySave": "Retry saving",
+    "raw": "View original JSON"
   }
 }

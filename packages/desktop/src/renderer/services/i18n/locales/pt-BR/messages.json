@@ -97,5 +97,18 @@
   "requestDetails": "Detalhes da solicitação:",
   "delivery": {
     "pending": "Não lido"
+  },
+  "interactive": {
+    "summary": "Static data summary (not a model-generated conclusion)",
+    "submit": "Enviar",
+    "failed": "The renderer did not load. The original answer is preserved.",
+    "unsaved": "Changes are not saved. Retry before leaving.",
+    "actionFailed": "Submission failed or the model is busy. Inputs are preserved.",
+    "readOnly": "Somente leitura",
+    "loading": "Loading local renderer…",
+    "sending": "Submitting to the original conversation…",
+    "fallback": "Interactive rendering is unavailable. Text and static data remain readable.",
+    "retrySave": "Tentar salvar novamente",
+    "raw": "Ver JSON original"
   }
 }

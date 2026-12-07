@@ -28,6 +28,7 @@ import { assertStartupArchitectureCompatible } from './process/startup/architect
 import { classifyBackendStartupFailure } from './process/startup/backendStartupFailure';
 import { installQuitCleanup } from './process/startup/quitCleanup';
 import { shouldRegisterBackendStartup } from './process/startup/singleInstanceGating';
+import { installPluginFramePolicy } from './process/startup/pluginFramePolicy';
 import { ProcessConfig } from './process/utils/initStorage';
 import type { BackendStartupFailureInfo } from './common/types/platform/electron';
 import { registerWindowMaximizeListeners } from '@process/bridge';
@@ -728,12 +729,14 @@ const handleAppReady = async (): Promise<void> => {
   // Allow the renderer's Local Font Access queries (window.queryLocalFonts),
   // used by the appearance font picker to enumerate installed fonts. Electron 37
   // surfaces the 'local-fonts' permission as 'unknown' and denies it when no
-  // request handler is installed. Grant it here; other permissions are granted
-  // too so installing this handler preserves Electron's default-grant behaviour
-  // and regresses no capability the app already relies on. Runs once, before any
-  // window is created.
-  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
-    callback(true);
+  // request handler is installed. Preserve that behaviour for host pages, while
+  // opaque plugin documents receive no device or browser permissions. Runs once,
+  // before any window is created.
+  installPluginFramePolicy(session.defaultSession, (listener) => {
+    app.on('web-contents-created', (_event, contents) => listener(contents));
+  });
+  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback, details) => {
+    callback(details.requestingUrl !== 'about:srcdoc');
   });
 
   try {

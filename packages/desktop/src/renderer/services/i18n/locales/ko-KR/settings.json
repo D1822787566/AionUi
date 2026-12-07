@@ -1578,5 +1578,26 @@
       "tested": "Connection OK",
       "written": "opencode config written"
     }
+  },
+  "plugins": {
+    "title": "플러그인 관리",
+    "description": "Import an offline ZIP package. Installation, enablement and conversation use are separate. Uninstalling preserves history and interaction state.",
+    "install": "로컬 패키지 가져오기",
+    "installTitle": "Install or replace plugin",
+    "replaceConfirm": "Install this local program package? An existing plugin is replaced only after validation. No downloads or install scripts run.",
+    "uninstall": "제거",
+    "uninstallConfirm": "Remove the plugin program? Chat history and saved interaction state will be kept.",
+    "enabled": "활성화됨",
+    "disabled": "비활성화됨",
+    "ready": "리소스 검증됨",
+    "invalid": "사용 불가",
+    "legacy": "기존 확장",
+    "settings": "설정",
+    "empty": "No plugins installed. Import a local ZIP package.",
+    "saved": "작업 완료",
+    "failed": "작업 실패",
+    "tooLarge": "Archive exceeds 16 MiB.",
+    "payload": "Payload SHA-256",
+    "noSettings": "사용자 설정이 없습니다."
   }
 }

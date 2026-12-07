@@ -13,6 +13,8 @@ import SyntaxHighlighter from 'react-syntax-highlighter';
 import { vs, vs2015 } from 'react-syntax-highlighter/dist/esm/styles/hljs';
 import { copyText } from '@/renderer/utils/ui/clipboard';
 import MermaidBlock from './MermaidBlock';
+import InteractiveAnswer from './InteractiveAnswer';
+import { InteractiveAnswerContext } from './InteractiveAnswer/context';
 import WavedromBlock from './WavedromBlock';
 import { formatCode, getDiffLineStyle } from './markdownUtils';
 
@@ -38,6 +40,7 @@ type CodeBlockProps = {
 
 function CodeBlock(props: CodeBlockProps) {
   const { t } = useTranslation();
+  const interactiveContext = React.useContext(InteractiveAnswerContext);
   const [expanded, setExpanded] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const [currentTheme, setCurrentTheme] = useState<'light' | 'dark'>(
@@ -72,8 +75,23 @@ function CodeBlock(props: CodeBlockProps) {
     diagramPanZoom: _dpz,
     ...rest
   } = props;
-  const match = /language-(\w+)/.exec(className || '');
+  const match = /language-([\w-]+)/.exec(className || '');
   const language = match?.[1] || 'text';
+
+  if (language === 'dsh-ui' && interactiveContext) {
+    const visibleLine = (props.node as { position?: { start?: { line?: number } } } | undefined)?.position?.start?.line;
+    const line =
+      visibleLine && (interactiveContext.sourceLines ? interactiveContext.sourceLines[visibleLine] : visibleLine);
+    if (line)
+      return (
+        <InteractiveAnswer
+          key={`${interactiveContext.message}:${line}`}
+          {...interactiveContext}
+          line={line}
+          raw={String(children)}
+        />
+      );
+  }
 
   // KaTeX math blocks
   if (language === 'latex' || language === 'math' || language === 'tex') {

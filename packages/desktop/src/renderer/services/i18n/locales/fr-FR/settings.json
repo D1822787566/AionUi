@@ -1576,5 +1576,26 @@
       "tested": "Connection OK",
       "written": "opencode config written"
     }
+  },
+  "plugins": {
+    "title": "Gestion des plugins",
+    "description": "Import an offline ZIP package. Installation, enablement and conversation use are separate. Uninstalling preserves history and interaction state.",
+    "install": "Importer un paquet local",
+    "installTitle": "Install or replace plugin",
+    "replaceConfirm": "Install this local program package? An existing plugin is replaced only after validation. No downloads or install scripts run.",
+    "uninstall": "Désinstaller",
+    "uninstallConfirm": "Remove the plugin program? Chat history and saved interaction state will be kept.",
+    "enabled": "Activé",
+    "disabled": "Désactivé",
+    "ready": "Ressources vérifiées",
+    "invalid": "Indisponible",
+    "legacy": "Extension existante",
+    "settings": "Paramètres",
+    "empty": "No plugins installed. Import a local ZIP package.",
+    "saved": "Opération terminée",
+    "failed": "Échec de l’opération",
+    "tooLarge": "Archive exceeds 16 MiB.",
+    "payload": "Payload SHA-256",
+    "noSettings": "Aucun paramètre personnalisé."
   }
 }

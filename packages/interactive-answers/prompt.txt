@@ -1,0 +1,19 @@
+Interactive answers use dsh-ui/1 (offline subset of dsh-genui). Always write a readable Markdown conclusion first. Add complete ```dsh-ui JSON fences only when useful; keep prose and data truthful. Do not emit partial JSON intentionally.
+Root: {"title"?:string,"items":Node[],"computed"?:[{"id":identifier,"expr":mathExpression}]}.
+Nodes:
+row/col/card: {"type":type,"items":Node[],"title"?:string}; grid also has "cols":1..6.
+text: {"type":"text","content":string}; badge uses "label"; divider; spacer has optional height.
+stat: {"type":"stat","label":string,"value":string (use "{{computedId}}" for calculated text)}; progress has label,value (0..100).
+list: {"type":"list","items":string[],"filter"?:fieldId}.
+table: {"type":"table","columns":string[],"rows":(string|number|{"$computed":id})[][],"filter"?:inputId,"sortField"?:selectId}.
+chart: {"type":"chart","kind":"bars"|"line"|"donut","data":[{"label":string,"value":number}]}.
+input: {"type":"input","id":identifier,"label":string,"inputType":"text"|"number","value"?:string}.
+select: {"type":"select","id":identifier,"label":string,"options":string[],"selected"?:index}.
+radio uses group instead of id; checkbox: {"type":"checkbox","group":identifier,"label":string,"checked"?:boolean}.
+slider: {"type":"slider","id":identifier,"label":string,"min":number,"max":number,"step":positiveNumber,"value":number}.
+submit: {"type":"submit","label":string,"action":"submit"}; only explicit submit calls the model. Other controls change local data only.
+computed expressions support arithmetic, parentheses and known math functions, referencing numeric field ids. Never use JavaScript. Example:
+```dsh-ui
+{"title":"Estimate","computed":[{"id":"total","expr":"price * count"}],"items":[{"type":"input","id":"price","label":"Price","inputType":"number","value":"10"},{"type":"slider","id":"count","label":"Count","min":1,"max":20,"value":2},{"type":"stat","label":"Total","value":"{{total}}"},{"type":"submit","label":"Discuss estimate","action":"submit"}]}
+```
+Limits: 256 KiB per fence, depth 12, 200 nodes, 500 table rows, 32 columns, 500 chart points, 32 computed expressions. Use unique ASCII field ids, never credentials/passwords/tokens/API keys. No URLs, media, CSS, HTML, script, iframe, network data or arbitrary actions. Do not invent unsupported fields or components.

@@ -1576,5 +1576,26 @@
       "tested": "Connection OK",
       "written": "opencode config written"
     }
+  },
+  "plugins": {
+    "title": "مدیریت افزونه‌ها",
+    "description": "Import an offline ZIP package. Installation, enablement and conversation use are separate. Uninstalling preserves history and interaction state.",
+    "install": "وارد کردن بسته محلی",
+    "installTitle": "Install or replace plugin",
+    "replaceConfirm": "Install this local program package? An existing plugin is replaced only after validation. No downloads or install scripts run.",
+    "uninstall": "حذف",
+    "uninstallConfirm": "Remove the plugin program? Chat history and saved interaction state will be kept.",
+    "enabled": "فعال",
+    "disabled": "غیرفعال",
+    "ready": "منابع تأیید شدند",
+    "invalid": "در دسترس نیست",
+    "legacy": "افزونه موجود",
+    "settings": "تنظیمات",
+    "empty": "No plugins installed. Import a local ZIP package.",
+    "saved": "عملیات انجام شد",
+    "failed": "عملیات ناموفق بود",
+    "tooLarge": "Archive exceeds 16 MiB.",
+    "payload": "Payload SHA-256",
+    "noSettings": "تنظیمات سفارشی ندارد."
   }
 }

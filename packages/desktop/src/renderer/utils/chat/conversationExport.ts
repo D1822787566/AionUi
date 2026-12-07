@@ -1,4 +1,5 @@
 import type { ConversationRuntimeDiagnostics } from '@/common/adapter/ipcBridge';
+import { withInteractiveSummaries } from '@/common/chat/interactive/summary';
 import type { TMessage } from '@/common/chat/chatLib';
 import type { TChatConversation } from '@/common/config/storage';
 
@@ -452,6 +453,13 @@ export const formatConversationDiagnosticMarkdown = (diagnostic: ConversationDia
     '',
     block(diagnostic.toolExecutions),
     '',
+    ...diagnostic.persistedMessages.flatMap((message) => {
+      const content = message as { content?: { content?: unknown } };
+      const text = content.content?.content;
+      return typeof text === 'string' && text.includes('dsh-ui')
+        ? ['## dsh-ui/1', '', withInteractiveSummaries(text), '']
+        : [];
+    }),
     '## Persisted conversation messages',
     '',
     block(diagnostic.persistedMessages),

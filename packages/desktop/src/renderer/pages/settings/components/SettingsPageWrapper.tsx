@@ -66,6 +66,12 @@ export function getBuiltinSettingsNavItems(isDesktop: boolean, t: TranslateFn): 
       icon: <Toolkit theme='outline' size='16' />,
       path: 'tools',
     },
+    plugins: {
+      id: 'plugins',
+      label: t('settings.plugins.title'),
+      icon: <Toolkit theme='outline' size='16' />,
+      path: 'plugins',
+    },
     factory: {
       id: 'factory',
       label: '能力工厂',

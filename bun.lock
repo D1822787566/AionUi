@@ -176,6 +176,10 @@
         "@aionui/web-host": "workspace:*",
       },
     },
+    "packages/interactive-answers": {
+      "name": "@aionui/interactive-answers",
+      "version": "1.0.0",
+    },
     "packages/shared-scripts": {
       "name": "@aionui/shared-scripts",
       "version": "0.0.0",
@@ -232,6 +236,8 @@
     "@agentclientprotocol/sdk": ["@agentclientprotocol/sdk@0.18.2", "", { "peerDependencies": { "zod": "^3.25.0 || ^4.0.0" } }, "sha512-l/o9NKvUc00GPa6RFJ4AccQq2O/PAf83xQ75mThHuL3H571iN4+PEdwnTBez67sS8Nv2aSA373xCZ5CbTXEwzA=="],
 
     "@aionui/desktop": ["@aionui/desktop@workspace:packages/desktop"],
+
+    "@aionui/interactive-answers": ["@aionui/interactive-answers@workspace:packages/interactive-answers"],
 
     "@aionui/shared-scripts": ["@aionui/shared-scripts@workspace:packages/shared-scripts"],
 

@@ -97,5 +97,18 @@
   "requestDetails": "İstek ayrıntıları:",
   "delivery": {
     "pending": "Okunmadı"
+  },
+  "interactive": {
+    "summary": "Static data summary (not a model-generated conclusion)",
+    "submit": "Gönder",
+    "failed": "The renderer did not load. The original answer is preserved.",
+    "unsaved": "Changes are not saved. Retry before leaving.",
+    "actionFailed": "Submission failed or the model is busy. Inputs are preserved.",
+    "readOnly": "Salt okunur",
+    "loading": "Loading local renderer…",
+    "sending": "Submitting to the original conversation…",
+    "fallback": "Interactive rendering is unavailable. Text and static data remain readable.",
+    "retrySave": "Kaydetmeyi tekrar dene",
+    "raw": "Özgün JSON"
   }
 }

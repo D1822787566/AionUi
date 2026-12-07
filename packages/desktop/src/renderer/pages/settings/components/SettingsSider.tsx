@@ -32,6 +32,7 @@ export const BUILTIN_TAB_IDS = [
   'baitong',
   'skills',
   'tools',
+  'plugins',
   'factory',
   'prompt-templates',
   'appearance',
@@ -114,6 +115,7 @@ const SettingsSider: React.FC<{ collapsed?: boolean; tooltipEnabled?: boolean }>
         icon: <Toolkit />,
         path: 'tools',
       },
+      plugins: { id: 'plugins', label: t('settings.plugins.title'), icon: <Puzzle />, path: 'plugins' },
       factory: { id: 'factory', label: '能力工厂', icon: <Toolkit />, path: 'factory' },
       'prompt-templates': {
         id: 'prompt-templates',
