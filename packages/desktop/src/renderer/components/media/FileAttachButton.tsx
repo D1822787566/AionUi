@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { IConversationMcpStatus, IConversationMcpStatusKind } from '@/common/config/storage';
+import type { IConversationMcpStatus } from '@/common/config/storage';
 import { ipcBridge } from '@/common';
 import { Button, Message, Trigger } from '@arco-design/web-react';
 import { FolderOpen, Lightning, Paperclip, Plus, Right, Shield } from '@icon-park/react';
@@ -17,11 +17,14 @@ import { emitter } from '@/renderer/utils/emitter';
 import React, { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import useSWR from 'swr';
+import CapabilityPicker from '../chat/SendBox/CapabilityPicker';
+import { useCapabilityDirectory } from '../chat/SendBox/Capabilities/directory';
 
 interface FileAttachButtonProps {
   openFileSelector: () => void;
   onLocalFilesAdded?: (files: FileMetadata[]) => void;
+  busy?: boolean;
+  isTeamConversation?: boolean;
   loadedSkills?: string[];
   loadedMcpStatuses?: IConversationMcpStatus[];
 }
@@ -51,32 +54,11 @@ const MenuItem: React.FC<{
   </div>
 );
 
-const MCP_STATUS_CLASS_NAME: Record<IConversationMcpStatusKind, string> = {
-  loaded: 'text-[var(--color-success-6)]',
-  failed: 'text-[var(--color-danger-6)]',
-  unsupported: 'text-[var(--color-warning-6)]',
-};
-
-const buildLoadedMcpStatuses = (
-  statuses?: IConversationMcpStatus[],
-  legacyNames?: string[]
-): IConversationMcpStatus[] => {
-  if (Array.isArray(statuses) && statuses.length > 0) {
-    return statuses;
-  }
-
-  return (legacyNames ?? []).map((name) => ({
-    id: name,
-    name,
-    status: 'loaded',
-  }));
-};
-
 const FileAttachButton: React.FC<FileAttachButtonProps> = ({
   openFileSelector,
   onLocalFilesAdded,
-  loadedSkills,
-  loadedMcpStatuses,
+  busy,
+  isTeamConversation,
 }) => {
   const conversationContext = useConversationContextSafe();
   const { t } = useTranslation();
@@ -84,32 +66,12 @@ const FileAttachButton: React.FC<FileAttachButtonProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [open, setOpen] = useState(false);
-  const [skillsOpen, setSkillsOpen] = useState(false);
-  const [mcpOpen, setMcpOpen] = useState(false);
-
-  const skillNames = loadedSkills ?? conversationContext?.loadedSkills ?? [];
-  const mcpStatuses = buildLoadedMcpStatuses(
-    loadedMcpStatuses ?? conversationContext?.loadedMcpStatuses,
-    conversationContext?.loadedMcpServers
-  );
-  const { data: skillIndex } = useSWR(skillNames.length > 0 ? 'skills-index' : null, () =>
-    ipcBridge.fs.listAvailableSkills.invoke()
-  );
-  const descriptionByName = new Map((skillIndex ?? []).map((s) => [s.name, s.description]));
-
-  const handleSkillClick = useCallback(
-    (_name: string) => {
-      setOpen(false);
-      if (conversationContext?.conversation_id)
-        emitter.emit('sendbox.capabilities.open', 'message', conversationContext.conversation_id);
-    },
-    [conversationContext?.conversation_id]
-  );
+  const [submenu, setSubmenu] = useState<'skill' | 'mcp' | null>(null);
+  const directory = useCapabilityDirectory(conversationContext?.conversation_id);
 
   const handleOpenMcpSettings = useCallback(() => {
     setOpen(false);
-    setSkillsOpen(false);
-    setMcpOpen(false);
+    setSubmenu(null);
     void navigate('/settings/tools');
   }, [navigate]);
 
@@ -132,8 +94,6 @@ const FileAttachButton: React.FC<FileAttachButtonProps> = ({
   );
 
   const isDesktop = isElectronDesktop();
-  const hasSkills = skillNames.length > 0;
-  const hasMcpServers = mcpStatuses.length > 0;
   const plusIcon = <Plus theme='outline' size='14' strokeWidth={2} fill={iconColors.primary} />;
 
   const cardStyle: React.CSSProperties = {
@@ -146,143 +106,72 @@ const FileAttachButton: React.FC<FileAttachButtonProps> = ({
     zIndex: 1050,
   };
 
-  const skillsPanel = (
-    <div style={{ ...cardStyle, minWidth: 180 }} onClick={(e) => e.stopPropagation()}>
-      {skillNames.map((name) => (
-        <MenuItem
-          key={name}
-          icon={<Lightning theme='outline' size={15} strokeWidth={2.5} />}
-          label={name}
-          onClick={() => handleSkillClick(name)}
-          className='mx-6px'
-        />
-      ))}
-    </div>
-  );
-
-  const mcpPanel = (
-    <div
-      style={{
-        ...cardStyle,
-        minWidth: 220,
-        width: 'min(320px, calc(100vw - 96px))',
-        maxWidth: 320,
-      }}
-      onClick={(e) => e.stopPropagation()}
-    >
-      {mcpStatuses.map((item) => (
-        <MenuItem
-          key={`${item.id}-${item.status}`}
-          icon={<Shield theme='outline' size={15} strokeWidth={2.5} />}
-          label={item.name}
-          suffix={
-            item.status === 'loaded' ? undefined : (
-              <span className={`text-12px leading-none ${MCP_STATUS_CLASS_NAME[item.status]}`}>
-                {t(`conversation.mcp.status.${item.status}` as const)}
-              </span>
-            )
-          }
-          className='mx-6px cursor-default hover:bg-transparent'
-          title={item.reason}
-        />
-      ))}
-      <div style={{ margin: '4px 12px', height: 1, backgroundColor: 'var(--color-border-1, #e5e6eb)' }} />
-      <div className='px-12px py-8px'>
-        <div className='text-12px leading-16px text-t-secondary whitespace-normal break-words'>
-          {t('conversation.mcp.managementHint', {
-            defaultValue:
-              'If an MCP looks abnormal, it is usually caused by the MCP JSON configuration. Go to Tools settings and test it there.',
-          })}
-        </div>
-        <Button
-          type='text'
-          size='mini'
-          className='mt-6px h-auto! px-0! text-12px! inline-flex! items-center! gap-4px!'
-          onClick={handleOpenMcpSettings}
-        >
-          <span className='leading-none'>
-            {t('conversation.mcp.openSettings', {
-              defaultValue: 'Open Tools settings',
-            })}
-          </span>
-          <span className='inline-flex h-12px w-12px flex-shrink-0 items-center justify-center'>
-            <Right theme='outline' size={12} strokeWidth={3} className='block' />
-          </span>
-        </Button>
-      </div>
-    </div>
-  );
-
+  const closeMenu = () => {
+    setSubmenu(null);
+    setOpen(false);
+  };
   const menu = (
-    <div style={cardStyle} onClick={(e) => e.stopPropagation()}>
-      {(['session', 'message'] as const).map((scope) => (
+    <div style={cardStyle} onClick={(event) => event.stopPropagation()}>
+      {(['skill', 'mcp'] as const).map((kind) => (
+        <Trigger
+          key={kind}
+          trigger='click'
+          position='right'
+          popupVisible={submenu === kind}
+          onVisibleChange={(visible) => setSubmenu(visible ? kind : null)}
+          popup={() => (
+            <div style={cardStyle}>
+              <CapabilityPicker
+                inline
+                scope={kind}
+                conversationId={conversationContext?.conversation_id}
+                capabilities={
+                  isTeamConversation && directory.capabilities
+                    ? { ...directory.capabilities, supports_session_update: false, supports_turn_selection: false }
+                    : directory.capabilities
+                }
+                commands={directory.commands}
+                error={directory.error}
+                loading={directory.loading}
+                busy={busy}
+                onClose={closeMenu}
+                onSaved={(value) => void directory.saved(value)}
+                onSelect={() => undefined}
+                onRetry={() => void directory.refresh()}
+                onRefresh={directory.refreshState}
+              />
+            </div>
+          )}
+        >
+          <Button
+            type='text'
+            long
+            className='text-left!'
+            aria-expanded={submenu === kind}
+            icon={kind === 'skill' ? <Lightning size={15} /> : <Shield size={15} />}
+          >
+            {kind === 'skill' ? 'Skill' : 'MCP'} <Right size={12} />
+          </Button>
+        </Trigger>
+      ))}
+      {(['message', 'session'] as const).map((scope) => (
         <Button
           key={scope}
           type='text'
           long
           className='text-left!'
           onClick={() => {
-            setOpen(false);
+            closeMenu();
             if (conversationContext?.conversation_id)
               emitter.emit('sendbox.capabilities.open', scope, conversationContext.conversation_id);
           }}
         >
-          {t(scope === 'session' ? 'conversation.capabilities.session' : 'conversation.capabilities.message')}
+          {t(scope === 'session' ? 'conversation.capabilities.manage' : 'conversation.capabilities.message')}
         </Button>
       ))}
-      {/* Loaded items stay above file actions so the session snapshot is visible */}
-      {(hasMcpServers || hasSkills) && (
-        <>
-          {hasMcpServers && (
-            <div className='px-6px'>
-              <Trigger
-                popup={() => mcpPanel}
-                trigger='hover'
-                position='right'
-                popupVisible={mcpOpen}
-                onVisibleChange={setMcpOpen}
-                mouseEnterDelay={100}
-                mouseLeaveDelay={150}
-              >
-                <div>
-                  <MenuItem
-                    icon={<Shield theme='outline' size={15} strokeWidth={2.5} />}
-                    label={`${t('conversation.mcp.selected', { defaultValue: 'Selected MCP' })} · ${mcpStatuses.length}`}
-                    suffix={
-                      <Right theme='outline' size={12} strokeWidth={3} style={{ color: 'var(--text-disabled)' }} />
-                    }
-                  />
-                </div>
-              </Trigger>
-            </div>
-          )}
-          {hasSkills && (
-            <div className='px-6px'>
-              <Trigger
-                popup={() => skillsPanel}
-                trigger='hover'
-                position='right'
-                popupVisible={skillsOpen}
-                onVisibleChange={setSkillsOpen}
-                mouseEnterDelay={100}
-                mouseLeaveDelay={150}
-              >
-                <div>
-                  <MenuItem
-                    icon={<Lightning theme='outline' size={15} strokeWidth={2.5} />}
-                    label={`${t('common.selectedSkills', { defaultValue: 'Selected skills' })} · ${skillNames.length}`}
-                    suffix={
-                      <Right theme='outline' size={12} strokeWidth={3} style={{ color: 'var(--text-disabled)' }} />
-                    }
-                  />
-                </div>
-              </Trigger>
-            </div>
-          )}
-          <div style={{ margin: '4px 12px', height: 1, backgroundColor: 'var(--color-border-1, #e5e6eb)' }} />
-        </>
-      )}
-
+      <Button type='text' long className='text-left!' onClick={handleOpenMcpSettings}>
+        {t('conversation.mcp.openSettings')}
+      </Button>
       {/* 文件操作最常用，在最下（离 + 最近） */}
       <div className='px-6px'>
         {!isDesktop && (
@@ -314,7 +203,10 @@ const FileAttachButton: React.FC<FileAttachButtonProps> = ({
         trigger='click'
         position='tl'
         popupVisible={open}
-        onVisibleChange={setOpen}
+        onVisibleChange={(visible) => {
+          setOpen(visible);
+          if (!visible) setSubmenu(null);
+        }}
         clickToClose
         popupAlign={{ bottom: 8 }}
       >

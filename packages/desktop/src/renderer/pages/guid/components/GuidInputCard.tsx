@@ -4,9 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import CompactInput from '@/renderer/components/chat/SendBox/Capabilities/CompactInput';
+import type { TextInputHandle } from '@/renderer/components/chat/SendBox/Capabilities/selection';
 import FilePreview from '@/renderer/components/media/FilePreview';
 import {
-  capabilityToken,
   reconcileCapabilityMentions,
   removeCapabilityMention,
   type CapabilityMention,
@@ -25,6 +26,7 @@ import GuidWorkspaceFootnote from './GuidWorkspaceFootnote';
 
 type GuidInputCardProps = {
   draftId: string;
+  inputHandleRef?: React.RefObject<TextInputHandle | null>;
   capabilities?: CapabilityMention[];
   onCapabilitiesChange?: (value: CapabilityMention[]) => void;
   onCaretChange?: (caret: number) => void;
@@ -65,6 +67,7 @@ type GuidInputCardProps = {
 
 const GuidInputCard: React.FC<GuidInputCardProps> = ({
   draftId,
+  inputHandleRef,
   capabilities = [],
   onCapabilitiesChange,
   onCaretChange,
@@ -98,7 +101,15 @@ const GuidInputCard: React.FC<GuidInputCardProps> = ({
   const isMobile = layout?.isMobile ?? false;
   const { compositionHandlers, isComposing, isComposingState } = useCompositionInput();
   const inputRef = useRef<RefTextAreaType | null>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);
+  const compactRef = useRef<TextInputHandle>(null);
+  const getTextarea = useCallback(() => compactRef.current ?? inputRef.current?.dom ?? null, []);
+  useLayoutEffect(() => {
+    const handle = getTextarea();
+    if (inputHandleRef) inputHandleRef.current = handle;
+    return () => {
+      if (inputHandleRef?.current === handle) inputHandleRef.current = null;
+    };
+  }, [inputHandleRef, capabilities.length, disabled, getTextarea]);
   const [pasted, setPasted] = useState(false);
   const undo = useRef<Array<{ input: string; capabilities: CapabilityMention[] }>>([]);
   const redo = useRef<Array<{ input: string; capabilities: CapabilityMention[] }>>([]);
@@ -118,41 +129,16 @@ const GuidInputCard: React.FC<GuidInputCardProps> = ({
   useEffect(() => {
     onSlashEnabledChange?.(!isComposingState && !pasted);
   }, [isComposingState, pasted, onSlashEnabledChange]);
-  const overlayActive = capabilities.length > 0 && !isComposingState;
-  const syncOverlay = useCallback(() => {
-    const textarea = inputRef.current?.dom;
-    const layer = overlayRef.current;
-    if (!textarea || !layer) return;
-    const computed = getComputedStyle(textarea);
-    for (const name of [
-      'fontFamily',
-      'fontSize',
-      'fontWeight',
-      'lineHeight',
-      'letterSpacing',
-      'paddingTop',
-      'paddingRight',
-      'paddingBottom',
-      'paddingLeft',
-      'direction',
-      'textAlign',
-    ] as const)
-      layer.style[name] = computed[name];
-    layer.scrollTop = textarea.scrollTop;
-    layer.scrollLeft = textarea.scrollLeft;
-  }, []);
-  useLayoutEffect(syncOverlay, [input, overlayActive, isMobile, syncOverlay]);
   const removeCapability = (mention: CapabilityMention) => {
     const result = removeCapabilityMention(input, mention, capabilities);
     onInputChange(result.value);
     onCapabilitiesChange?.(result.mentions);
     requestAnimationFrame(() => {
-      inputRef.current?.focus();
-      inputRef.current?.dom.setSelectionRange(result.caret, result.caret);
+      getTextarea()?.focus();
+      getTextarea()?.setSelectionRange(result.caret, result.caret);
       onCaretChange?.(result.caret);
     });
   };
-  const getTextarea = useCallback(() => inputRef.current?.dom ?? null, []);
   const promptInsertion = usePromptInsertion({
     input,
     setInput: onInputChange,
@@ -168,8 +154,8 @@ const GuidInputCard: React.FC<GuidInputCardProps> = ({
 
   useEffect(() => {
     if (!focusRequestKey || isMobile) return;
-    inputRef.current?.focus();
-    inputRef.current?.dom.setSelectionRange(input.length, input.length);
+    getTextarea()?.focus();
+    getTextarea()?.setSelectionRange(input.length, input.length);
   }, [focusRequestKey, input, isMobile]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -189,7 +175,7 @@ const GuidInputCard: React.FC<GuidInputCardProps> = ({
         return;
       }
     }
-    const textarea = inputRef.current?.dom;
+    const textarea = getTextarea();
     if (
       textarea &&
       textarea.selectionStart === textarea.selectionEnd &&
@@ -213,6 +199,29 @@ const GuidInputCard: React.FC<GuidInputCardProps> = ({
     }
     if (e.key === 'Enter' && !e.shiftKey) promptInsertion.invalidate();
     onKeyDown(e);
+  };
+
+  const handleChange = (value: string) => {
+    promptInsertion.invalidate();
+    const next = reconcileCapabilityMentions(input, value, capabilities);
+    if (value && next.length < capabilities.length) Message.warning(t('conversation.capabilities.labelChanged'));
+    onCapabilitiesChange?.(next);
+    onInputChange(value);
+  };
+  const handlePaste: React.ClipboardEventHandler = (event) => {
+    setPasted(true);
+    const value = event.clipboardData?.getData('text/plain');
+    const handle = getTextarea();
+    if (compactRef.current && handle && value && !event.clipboardData.files.length) {
+      event.preventDefault();
+      const start = handle.selectionStart;
+      const pastedText = value.replace(/\n\s*$/, '');
+      handleChange(input.slice(0, start) + pastedText + input.slice(handle.selectionEnd));
+      requestAnimationFrame(() => {
+        getTextarea()?.setSelectionRange(start + pastedText.length, start + pastedText.length);
+        onCaretChange?.(start + pastedText.length);
+      });
+    } else onPaste(event);
   };
 
   const borderColor = isFileDragging
@@ -252,69 +261,44 @@ const GuidInputCard: React.FC<GuidInputCardProps> = ({
         }}
       >
         <div className={styles.capabilityEditor}>
-          <div
-            ref={overlayRef}
-            className={styles.capabilityOverlay}
-            style={{ visibility: overlayActive ? undefined : 'hidden' }}
-          >
-            {(() => {
-              const segments: React.ReactNode[] = [];
-              let cursor = 0;
-              for (const mention of capabilities) {
-                segments.push(<span key={`text-${cursor}`}>{input.slice(cursor, mention.start)}</span>);
-                segments.push(
-                  <span
-                    key={`${mention.kind}:${mention.key}:${mention.start}`}
-                    className={styles.capabilityToken}
-                    title={mention.temporary ? t('conversation.capabilities.temporary') : undefined}
-                  >
-                    {capabilityToken(mention).slice(0, -2)}
-                    <Button
-                      type='text'
-                      size='mini'
-                      className={styles.capabilityRemove}
-                      aria-label={t('conversation.capabilities.remove', { name: mention.name })}
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => removeCapability(mention)}
-                    >
-                      ×
-                    </Button>
-                    ]
-                  </span>
-                );
-                cursor = mention.end;
-              }
-              segments.push(<span key='tail'>{input.slice(cursor)}</span>);
-              return segments;
-            })()}
-          </div>
-          <Input.TextArea
-            disabled={disabled}
-            ref={inputRef}
-            autoSize={textareaAutoSize}
-            placeholder={placeholder}
-            spellCheck={false}
-            className={`text-14px focus:b-none rounded-xl !bg-transparent !b-none !resize-none !py-0 !pe-0 !ps-7px ${styles.lightPlaceholder} ${overlayActive ? styles.capabilityTextarea : ''}`}
-            value={input}
-            onSelect={(event) => onCaretChange?.((event.currentTarget as HTMLTextAreaElement).selectionStart)}
-            onKeyUp={(event) => onCaretChange?.((event.currentTarget as HTMLTextAreaElement).selectionStart)}
-            onChange={(value) => {
-              promptInsertion.invalidate();
-              if (value && reconcileCapabilityMentions(input, value, capabilities).length < capabilities.length)
-                Message.warning(t('conversation.capabilities.labelChanged'));
-              onInputChange(value);
-            }}
-            onPaste={(event) => {
-              setPasted(true);
-              onPaste(event);
-            }}
-            onFocus={onFocus}
-            onBlur={onBlur}
-            onScroll={syncOverlay}
-            {...compositionHandlers}
-            onKeyDown={handleKeyDown}
-            data-testid='guid-input'
-          />
+          {capabilities.length > 0 ? (
+            <CompactInput
+              ref={compactRef}
+              value={input}
+              mentions={capabilities}
+              references={[]}
+              disabled={disabled}
+              onChange={handleChange}
+              onCaretChange={(caret) => onCaretChange?.(caret)}
+              onRemove={removeCapability}
+              onKeyDownCapture={handleKeyDown}
+              onPaste={handlePaste}
+              onFocus={onFocus}
+              onBlur={onBlur}
+              onMouseDown={() => undefined}
+              onTouchStart={() => undefined}
+              {...compositionHandlers}
+            />
+          ) : (
+            <Input.TextArea
+              disabled={disabled}
+              ref={inputRef}
+              autoSize={textareaAutoSize}
+              placeholder={placeholder}
+              spellCheck={false}
+              className={`text-14px focus:b-none rounded-xl !bg-transparent !b-none !resize-none !py-0 !pe-0 !ps-7px ${styles.lightPlaceholder}`}
+              value={input}
+              onSelect={(event) => onCaretChange?.((event.currentTarget as HTMLTextAreaElement).selectionStart)}
+              onKeyUp={(event) => onCaretChange?.((event.currentTarget as HTMLTextAreaElement).selectionStart)}
+              onChange={handleChange}
+              onPaste={handlePaste}
+              onFocus={onFocus}
+              onBlur={onBlur}
+              {...compositionHandlers}
+              onKeyDown={handleKeyDown}
+              data-testid='guid-input'
+            />
+          )}
         </div>
         <div style={{ height: 12, flexShrink: 0 }} aria-hidden='true' />
         {files.length > 0 && (

@@ -9,6 +9,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IMessageText } from '@/common/chat/chatLib';
 import { ipcBridge } from '@/common';
+import { InteractiveAnswerContext } from '@/renderer/components/Markdown/InteractiveAnswer/context';
 import { ConversationProvider } from '@/renderer/hooks/context/ConversationContext';
 import MessageText, {
   parseTeamContextResetNotice,
@@ -83,6 +84,11 @@ vi.mock('@/renderer/components/media/HorizontalFileList', () => ({
   default: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }));
 
+function InteractiveIdentityProbe() {
+  const value = React.useContext(InteractiveAnswerContext);
+  return <span data-testid='interactive-identity'>{value?.message}</span>;
+}
+
 vi.mock('@/renderer/components/Markdown', () => ({
   __esModule: true,
   default: ({
@@ -102,6 +108,7 @@ vi.mock('@/renderer/components/Markdown', () => ({
     ) => void | Promise<void>;
   }) => (
     <div>
+      <InteractiveIdentityProbe />
       {children}
       {onLocalFileLink && (
         <button
@@ -140,6 +147,15 @@ vi.mock('@/renderer/utils/ui/clipboard', () => ({
 }));
 
 vi.mock('@arco-design/web-react', () => ({
+  Button: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
+    <button {...props}>{children}</button>
+  ),
+  Popover: ({ children, content }: { children?: React.ReactNode; content?: React.ReactNode }) => (
+    <span>
+      {children}
+      {content}
+    </span>
+  ),
   Tag: ({ children, title }: { children?: React.ReactNode; title?: string }) => <span title={title}>{children}</span>,
   Alert: () => null,
   Message: {
@@ -149,6 +165,9 @@ vi.mock('@arco-design/web-react', () => ({
 }));
 
 vi.mock('@icon-park/react', () => ({
+  Lightning: () => <span />,
+  Shield: () => <span />,
+  CloseSmall: () => <span />,
   Copy: () => <span data-testid='copy-icon' />,
 }));
 
@@ -198,6 +217,84 @@ describe('MessageText attachment paths', () => {
     expect(receipts).toHaveTextContent('Old server name');
     expect(receipts).toHaveTextContent('lookup: conversation.capabilities.status.failed');
     expect(receipts).toHaveTextContent('search: conversation.capabilities.status.used');
+  });
+  it('renders trusted references in their original position without a duplicate receipt row', () => {
+    const body = '请使用 [Skill · 报告😀 ×] 完成';
+    const message: IMessageText = {
+      id: 'inline',
+      conversation_id: 'ccs',
+      type: 'text',
+      position: 'right',
+      content: {
+        content: body,
+        capability_mentions: [{ kind: 'skill', key: 'saved-id', name: '报告😀', start: 4, end: 20, status: 'loaded' }],
+      },
+    };
+    message.content.capability_mentions![0].end = body.indexOf(']') + 1;
+    render(<MessageText message={message} />);
+    expect(screen.queryByTestId('message-capabilities')).not.toBeInTheDocument();
+    const content = screen.getByTestId('message-text-content');
+    expect(content).toHaveTextContent('请使用 报告😀');
+    expect(content).not.toHaveTextContent('[Skill');
+    expect(screen.queryByRole('button', { name: /remove/ })).not.toBeInTheDocument();
+  });
+  it('preserves hand-written tokens and malformed ranges as plain text with their old receipts', () => {
+    const body = '[Skill · plain ×]';
+    render(
+      <MessageText
+        message={{
+          id: 'plain',
+          conversation_id: 'ccs',
+          type: 'text',
+          position: 'right',
+          content: {
+            content: body,
+            capability_mentions: [
+              {
+                kind: 'skill',
+                key: 'saved-id',
+                name: 'plain',
+                start: 1,
+                end: body.length,
+                status: 'failed',
+                reason: 'missing',
+              },
+            ],
+          },
+        }}
+      />
+    );
+    expect(screen.getByTestId('message-text-content')).toHaveTextContent(body);
+    expect(screen.getByTestId('message-capabilities')).toHaveTextContent('plain');
+  });
+  it('keeps failed execution visible outside compact history details', () => {
+    const body = '[MCP · Search ×]';
+    render(
+      <MessageText
+        message={{
+          id: 'failed',
+          conversation_id: 'ccs',
+          type: 'text',
+          position: 'right',
+          content: {
+            content: body,
+            capability_mentions: [
+              {
+                kind: 'mcp',
+                key: 'server',
+                name: 'Search',
+                start: 0,
+                end: body.length,
+                status: 'not_used',
+                reason: 'not invoked',
+              },
+            ],
+          },
+        }}
+      />
+    );
+    expect(screen.getByTestId('message-capability-failure')).toHaveTextContent('not invoked');
+    expect(screen.queryByTestId('message-capabilities')).not.toBeInTheDocument();
   });
   beforeEach(() => {
     mockFilePreview.mockClear();
@@ -850,5 +947,34 @@ describe('MessageText fork entry point', () => {
       expect(forkMocks.navigate).toHaveBeenCalledWith('/conversation/conv-forked');
       expect(forkMocks.ensureRuntime).toHaveBeenCalledWith({ conversation_id: 'conv-forked' });
     });
+  });
+});
+
+describe('MessageText interactive answer identity', () => {
+  const interactiveMessage = (identity: { id: string; msg_id?: string }): IMessageText => ({
+    id: identity.id,
+    msg_id: identity.msg_id,
+    conversation_id: 'conv-live',
+    type: 'text',
+    position: 'left',
+    createdAt: Date.now(),
+    content: { content: '```dsh-ui\n{"items":[]}\n```' },
+  });
+
+  const renderInteractive = (identity: { id: string; msg_id?: string }) =>
+    render(
+      <ConversationProvider value={{ conversation_id: 'conv-live', workspace: '/workspace/demo', type: 'acp' }}>
+        <MessageText message={interactiveMessage(identity)} />
+      </ConversationProvider>
+    );
+
+  it('binds a live interactive block to the host segment id rather than the display uuid', () => {
+    renderInteractive({ id: 'display-random', msg_id: 'backend-segment' });
+    expect(screen.getByTestId('interactive-identity').textContent).toBe('backend-segment');
+  });
+
+  it('keeps the persisted row id when a history message has no wire segment id', () => {
+    renderInteractive({ id: 'persisted-row', msg_id: undefined });
+    expect(screen.getByTestId('interactive-identity').textContent).toBe('persisted-row');
   });
 });

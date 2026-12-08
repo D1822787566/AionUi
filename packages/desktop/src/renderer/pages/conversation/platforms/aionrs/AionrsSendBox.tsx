@@ -675,11 +675,16 @@ const AionrsSendBox: React.FC<{
       });
     }
 
-    for (const scope of ['session', 'message'] as const) {
+    for (const scope of ['skill', 'mcp', 'message', 'session'] as const) {
       entries.push({
         key: `capabilities-${scope}`,
         icon: <MagicHat theme='outline' size='16' />,
-        label: t(scope === 'session' ? 'conversation.capabilities.session' : 'conversation.capabilities.message'),
+        label:
+          scope === 'skill'
+            ? 'Skill'
+            : scope === 'mcp'
+              ? 'MCP'
+              : t(scope === 'session' ? 'conversation.capabilities.manage' : 'conversation.capabilities.message'),
         onClick: () => {
           setIsMobileSheetOpen(false);
           emitter.emit('sendbox.capabilities.open', scope, conversation_id);
@@ -891,6 +896,8 @@ const AionrsSendBox: React.FC<{
         lockMultiLine={!isMobile}
         tools={
           <FileAttachButton
+            busy={teamRuntime?.loading ?? isBusy}
+            isTeamConversation={Boolean(teamRuntime || teamSendMessage || teamPermission)}
             openFileSelector={openFileSelector}
             onLocalFilesAdded={handleFilesAdded}
             loadedMcpStatuses={loadedMcpStatuses}

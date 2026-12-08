@@ -977,12 +977,54 @@
       "not_used": "사용되지 않음",
       "failed": "실패"
     },
-    "unavailable": "현재 사용할 수 없습니다. 선택을 해제하면 대화에서 제거됩니다."
+    "unavailable": "현재 사용할 수 없습니다. 선택을 해제하면 대화에서 제거됩니다.",
+    "manage": "대화 기능 관리",
+    "addSelected": "선택 항목 추가",
+    "pending": "추가 대기: {{count}}",
+    "alreadyAdded": "대화에 이미 추가됨",
+    "revisionConflict": "설정이 변경되었습니다. 새로고침된 선택을 확인하고 다시 제출하세요.",
+    "empty": "일치하는 기능 없음"
   },
   "interactive": {
     "title": "대화형 답변",
     "hint": "Applies to the next request in this conversation. New conversations use text. Do not enter passwords or API keys.",
     "unavailable": "Enable a compatible plugin and use the built-in aionrs/managed model backend. Other backends are not verified.",
     "failed": "Could not save conversation mode."
+  },
+  "fileChanges": {
+    "title": "Edited {{count}} files",
+    "noNet": "No net file changes this turn",
+    "knownText": "Known text net changes",
+    "view": "View changes",
+    "history": "Historical changes (read-only)",
+    "partial": "Only collected changes are shown; collection is incomplete.",
+    "expand": "Show all {{count}} files",
+    "collapse": "Show fewer files",
+    "readFailed": "File changes could not be loaded.",
+    "openedHistory": "Historical diff opened in the preview panel.",
+    "current": "Open current file",
+    "currentFailed": "The current file could not be opened.",
+    "states": {
+      "available": "Diff available",
+      "binary": "Binary file: no line diff",
+      "too_large": "Capacity limit: no complete diff",
+      "incomplete": "Version evidence is incomplete",
+      "conflict": "Conflicting version chain",
+      "no_net_change": "Original content restored"
+    },
+    "phases": {
+      "completed": "Completed",
+      "canceled": "Canceled",
+      "failed": "Failed",
+      "interrupted": "Interrupted"
+    },
+    "types": {
+      "added": "Added",
+      "modified": "Modified",
+      "deleted": "Deleted",
+      "renamed": "Renamed"
+    },
+    "noneConfirmed": "No confirmed file changes yet",
+    "uncollected": "File changes were not collected for this turn"
   }
 }

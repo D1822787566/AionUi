@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { CapabilityHistoryToken, matchedCapabilities } from '@/renderer/components/chat/SendBox/Capabilities';
 import { Tag } from '@arco-design/web-react';
 import type { IMessageText } from '@/common/chat/chatLib';
 import { parseFileMarker, resolveMessageFilePath } from './fileMarker';
@@ -166,6 +167,29 @@ const MessageText: React.FC<{
         { memberName: contextResetNotice.member_name }
       )
     : visibleText;
+  const inlineCapabilities = useMemo(
+    () =>
+      isUserMessage
+        ? matchedCapabilities(
+            renderedText,
+            matchedCapabilities(message.content.content, message.content.capability_mentions ?? [])
+          )
+        : [],
+    [isUserMessage, renderedText, message.content.content, message.content.capability_mentions]
+  );
+  const legacyReceipts = (message.content.capability_mentions ?? []).filter(
+    (receipt) => !inlineCapabilities.includes(receipt)
+  );
+  const capabilityText: React.ReactNode[] = [];
+  let capabilityCursor = 0;
+  inlineCapabilities.forEach((receipt) => {
+    capabilityText.push(renderedText.slice(capabilityCursor, receipt.start));
+    capabilityText.push(
+      <CapabilityHistoryToken key={`${receipt.kind}:${receipt.key}:${receipt.start}`} receipt={receipt} />
+    );
+    capabilityCursor = receipt.end;
+  });
+  capabilityText.push(renderedText.slice(capabilityCursor));
   const { data, json } = useFormatContent(renderedText);
   const interactiveLines = useMemo(
     () => interactiveSourceLines(message.content.content, renderedText),
@@ -252,9 +276,9 @@ const MessageText: React.FC<{
         })}
       >
         {cronMeta && <MessageCronBadge meta={cronMeta} />}
-        {message.content.capability_mentions?.length ? (
+        {legacyReceipts.length ? (
           <div className='flex flex-wrap gap-4px mb-4px' data-testid='message-capabilities'>
-            {message.content.capability_mentions.map((receipt, index) => (
+            {legacyReceipts.map((receipt, index) => (
               <Tag key={`${receipt.kind}:${receipt.key}:${index}`} title={receipt.reason}>
                 {receipt.kind === 'skill' ? 'Skill' : 'MCP'} · {receipt.name} ·{' '}
                 {t(`conversation.capabilities.status.${receipt.status}`)}
@@ -358,7 +382,7 @@ const MessageText: React.FC<{
           {/* JSON 内容使用折叠组件 Use CollapsibleContent for JSON content */}
           {shouldRenderPlainText ? (
             <div className='whitespace-pre-wrap [overflow-wrap:anywhere]' data-testid='message-text-content'>
-              {renderedText}
+              {capabilityText}
             </div>
           ) : json ? (
             <CollapsibleContent maxHeight={200} defaultCollapsed={true}>
@@ -376,7 +400,7 @@ const MessageText: React.FC<{
                   !isTeammateMessage && conversationContext
                     ? {
                         conversation: conversationContext.conversation_id,
-                        message: message.id,
+                        message: message.msg_id || message.id,
                         settled: message.status === 'finish',
                         sourceLines: interactiveLines,
                       }
@@ -390,6 +414,32 @@ const MessageText: React.FC<{
             </div>
           )}
         </div>
+        {inlineCapabilities
+          .filter(
+            (receipt) =>
+              receipt.status === 'failed' ||
+              receipt.status === 'not_used' ||
+              receipt.calls?.some((call) => call.status === 'failed')
+          )
+          .map((receipt) => (
+            <div
+              key={`${receipt.kind}:${receipt.key}:${receipt.start}`}
+              role='status'
+              className='text-12px text-t-secondary mt-4px'
+              data-testid='message-capability-failure'
+            >
+              {t(`conversation.capabilities.status.${receipt.status}`)}
+              {receipt.reason ? ` · ${receipt.reason}` : ''}
+              {receipt.calls
+                ?.filter((call) => call.status === 'failed')
+                .map((call, index) => (
+                  <span key={index}>
+                    {' '}
+                    · {call.tool}: {t('conversation.capabilities.status.failed')}
+                  </span>
+                ))}
+            </div>
+          ))}
         {isPendingDelivery && (
           <div className='text-12px text-t-secondary mt-4px select-none' data-testid='message-status-badge'>
             {t('messages.delivery.pending', { defaultValue: 'Unread' })}

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type React from 'react';
+import { inputNode, type TextInputHandle } from '../Capabilities/selection';
 import { usePromptTemplates } from './data';
 import type { PromptChoice } from './types';
 
@@ -28,7 +29,7 @@ export function usePromptInsertion(options: {
   input: string;
   setInput: (text: string) => void;
   target: string;
-  getTextarea: () => HTMLTextAreaElement | null;
+  getTextarea: () => TextInputHandle | null;
   isComposing: React.RefObject<boolean>;
   active?: boolean;
 }) {
@@ -122,7 +123,7 @@ export function usePromptInsertion(options: {
       textarea.setSelectionRange(pending.start, pending.end);
     };
     restore();
-    if (textarea.ownerDocument.activeElement === textarea) {
+    if (inputNode(textarea).contains(textarea.ownerDocument.activeElement)) {
       focus.current = undefined;
       return;
     }

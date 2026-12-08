@@ -978,12 +978,54 @@
       "not_used": "Nicht verwendet",
       "failed": "Fehlgeschlagen"
     },
-    "unavailable": "Derzeit nicht verfügbar. Abwählen, um es aus dieser Unterhaltung zu entfernen."
+    "unavailable": "Derzeit nicht verfügbar. Abwählen, um es aus dieser Unterhaltung zu entfernen.",
+    "manage": "Gesprächsfunktionen verwalten",
+    "addSelected": "Auswahl hinzufügen",
+    "pending": "Ausstehend: {{count}}",
+    "alreadyAdded": "Bereits im Gespräch",
+    "revisionConflict": "Die Konfiguration wurde geändert. Prüfen Sie die aktualisierte Auswahl und senden Sie sie erneut.",
+    "empty": "Keine passenden Funktionen"
   },
   "interactive": {
     "title": "Interaktive Antworten",
     "hint": "Applies to the next request in this conversation. New conversations use text. Do not enter passwords or API keys.",
     "unavailable": "Enable a compatible plugin and use the built-in aionrs/managed model backend. Other backends are not verified.",
     "failed": "Could not save conversation mode."
+  },
+  "fileChanges": {
+    "title": "Edited {{count}} files",
+    "noNet": "No net file changes this turn",
+    "knownText": "Known text net changes",
+    "view": "View changes",
+    "history": "Historical changes (read-only)",
+    "partial": "Only collected changes are shown; collection is incomplete.",
+    "expand": "Show all {{count}} files",
+    "collapse": "Show fewer files",
+    "readFailed": "File changes could not be loaded.",
+    "openedHistory": "Historical diff opened in the preview panel.",
+    "current": "Open current file",
+    "currentFailed": "The current file could not be opened.",
+    "states": {
+      "available": "Diff available",
+      "binary": "Binary file: no line diff",
+      "too_large": "Capacity limit: no complete diff",
+      "incomplete": "Version evidence is incomplete",
+      "conflict": "Conflicting version chain",
+      "no_net_change": "Original content restored"
+    },
+    "phases": {
+      "completed": "Completed",
+      "canceled": "Canceled",
+      "failed": "Failed",
+      "interrupted": "Interrupted"
+    },
+    "types": {
+      "added": "Added",
+      "modified": "Modified",
+      "deleted": "Deleted",
+      "renamed": "Renamed"
+    },
+    "noneConfirmed": "No confirmed file changes yet",
+    "uncollected": "File changes were not collected for this turn"
   }
 }

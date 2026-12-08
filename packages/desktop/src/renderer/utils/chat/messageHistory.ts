@@ -31,12 +31,16 @@ export function getConversationInputHistory(messages: TMessage[], conversation_i
   return history;
 }
 
-export function isCaretOnFirstLine(textarea: HTMLTextAreaElement): boolean {
+export function isCaretOnFirstLine(
+  textarea: Pick<HTMLTextAreaElement, 'selectionStart' | 'selectionEnd' | 'value'>
+): boolean {
   const selectionStart = textarea.selectionStart ?? 0;
   return !textarea.value.slice(0, selectionStart).includes('\n');
 }
 
-export function isCaretOnLastLine(textarea: HTMLTextAreaElement): boolean {
+export function isCaretOnLastLine(
+  textarea: Pick<HTMLTextAreaElement, 'selectionStart' | 'selectionEnd' | 'value'>
+): boolean {
   const selectionEnd = textarea.selectionEnd ?? textarea.value.length;
   return !textarea.value.slice(selectionEnd).includes('\n');
 }

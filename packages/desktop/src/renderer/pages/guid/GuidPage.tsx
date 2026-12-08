@@ -1,3 +1,4 @@
+import type { TextInputHandle } from '@/renderer/components/chat/SendBox/Capabilities/selection';
 /**
  * @license
  * Copyright 2025 AionUi (aionui.com)
@@ -258,6 +259,7 @@ const GuidPage: React.FC = () => {
       agentSelection.currentAgentAvailableCommands,
     ]
   );
+  const guidInputHandle = useRef<TextInputHandle | null>(null);
   const slashController = useSlashCommandController({
     input: guidInput.input,
     commands: guidSlashCommands,
@@ -291,7 +293,7 @@ const GuidPage: React.FC = () => {
       guidInput.setInput(result.value);
       guidInput.setCapabilities(result.mentions);
       requestAnimationFrame(() => {
-        const textarea = document.querySelector<HTMLTextAreaElement>('[data-testid="guid-input"]');
+        const textarea = guidInputHandle.current;
         textarea?.focus();
         textarea?.setSelectionRange(result.caret, result.caret);
         setCaretPosition(result.caret);
@@ -785,6 +787,7 @@ const GuidPage: React.FC = () => {
           />
 
           <GuidInputCard
+            inputHandleRef={guidInputHandle}
             capabilities={guidInput.capabilities}
             onCapabilitiesChange={guidInput.setCapabilities}
             onCaretChange={setCaretPosition}

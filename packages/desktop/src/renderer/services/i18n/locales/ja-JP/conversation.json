@@ -977,12 +977,54 @@
       "not_used": "未使用",
       "failed": "失敗"
     },
-    "unavailable": "現在利用できません。チェックを外すと会話から削除されます。"
+    "unavailable": "現在利用できません。チェックを外すと会話から削除されます。",
+    "manage": "会話の機能を管理",
+    "addSelected": "選択項目を追加",
+    "pending": "追加待ち：{{count}}",
+    "alreadyAdded": "会話に追加済み",
+    "revisionConflict": "設定が変更されました。更新された選択を確認して再送信してください。",
+    "empty": "一致する機能はありません"
   },
   "interactive": {
     "title": "インタラクティブ回答",
     "hint": "Applies to the next request in this conversation. New conversations use text. Do not enter passwords or API keys.",
     "unavailable": "Enable a compatible plugin and use the built-in aionrs/managed model backend. Other backends are not verified.",
     "failed": "Could not save conversation mode."
+  },
+  "fileChanges": {
+    "title": "Edited {{count}} files",
+    "noNet": "No net file changes this turn",
+    "knownText": "Known text net changes",
+    "view": "View changes",
+    "history": "Historical changes (read-only)",
+    "partial": "Only collected changes are shown; collection is incomplete.",
+    "expand": "Show all {{count}} files",
+    "collapse": "Show fewer files",
+    "readFailed": "File changes could not be loaded.",
+    "openedHistory": "Historical diff opened in the preview panel.",
+    "current": "Open current file",
+    "currentFailed": "The current file could not be opened.",
+    "states": {
+      "available": "Diff available",
+      "binary": "Binary file: no line diff",
+      "too_large": "Capacity limit: no complete diff",
+      "incomplete": "Version evidence is incomplete",
+      "conflict": "Conflicting version chain",
+      "no_net_change": "Original content restored"
+    },
+    "phases": {
+      "completed": "Completed",
+      "canceled": "Canceled",
+      "failed": "Failed",
+      "interrupted": "Interrupted"
+    },
+    "types": {
+      "added": "Added",
+      "modified": "Modified",
+      "deleted": "Deleted",
+      "renamed": "Renamed"
+    },
+    "noneConfirmed": "No confirmed file changes yet",
+    "uncollected": "File changes were not collected for this turn"
   }
 }

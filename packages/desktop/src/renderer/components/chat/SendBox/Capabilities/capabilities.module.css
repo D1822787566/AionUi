@@ -1,0 +1,85 @@
+.token {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0 4px;
+  border: 1px solid var(--color-border-2);
+  border-radius: 5px;
+  background: var(--color-fill-2);
+  color: var(--text-primary);
+  font: inherit;
+  line-height: 18px;
+  vertical-align: baseline;
+}
+.name {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  min-width: 0;
+}
+.token > :global(.i-icon) {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--primary);
+}
+.remove:global(.arco-btn) {
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0;
+  color: var(--text-secondary);
+}
+.history:global(.arco-btn) {
+  display: inline;
+  height: auto;
+  padding: 0;
+  font: inherit;
+  white-space: normal;
+  vertical-align: baseline;
+}
+.editor {
+  min-width: 0;
+  width: 100%;
+  color: var(--text-primary);
+}
+.editor :global(.cm-editor) {
+  background: transparent;
+  font: inherit;
+}
+.editor :global(.cm-focused) {
+  outline: none;
+}
+.editor :global(.cm-content) {
+  padding: 4px 0;
+  font: inherit;
+  line-height: 22px;
+  min-height: 40px;
+  overflow-wrap: anywhere;
+}
+.editor :global(.cm-line) {
+  padding: 0;
+}
+.editor :global(.cm-scroller) {
+  font: inherit;
+  max-height: 240px;
+  overflow: auto;
+}
+.editor :global(.cm-cursor) {
+  border-left-color: var(--text-primary);
+}
+.editor :global(.cm-selectionBackground) {
+  background: var(--color-primary-light-2) !important;
+}
+.editor :global(.sendbox-editor-reference) {
+  color: var(--primary);
+}
+
+.pickerName {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-primary);
+}
+.pickerRow :global(.arco-checkbox-disabled .arco-checkbox-text) {
+  color: var(--text-primary);
+}

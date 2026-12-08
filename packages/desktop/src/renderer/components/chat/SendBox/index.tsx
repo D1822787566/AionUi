@@ -4,7 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import CapabilityPicker from './CapabilityPicker';
+import CompactInput from './Capabilities/CompactInput';
+import { inputNode, type TextInputHandle } from './Capabilities/selection';
+import CapabilityPicker, { type CapabilityPickerScope } from './CapabilityPicker';
+import { useCapabilityDirectory } from './Capabilities/directory';
 import { ipcBridge } from '@/common';
 import AtFileMenu from '@/renderer/components/chat/AtFileMenu';
 import AtSessionMenu from '@/renderer/components/chat/AtSessionMenu';
@@ -61,7 +64,6 @@ import {
 } from '@/common/chat/slash/capabilities';
 import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import useSWR from 'swr';
 import { useCompositionInput } from '@renderer/hooks/chat/useCompositionInput';
 import { useConversationExport } from '@renderer/hooks/file/useConversationExport';
 import { useDragUpload } from '@renderer/hooks/file/useDragUpload';
@@ -374,7 +376,9 @@ const SendBox: React.FC<{
   const { activeBorderColor, inactiveBorderColor, activeShadow } = useInputFocusRing();
   const containerRef = useRef<HTMLDivElement>(null);
   const { compositionHandlers, isComposing, isComposingState, createKeyDownHandler } = useCompositionInput();
-  const getTextareaElement = useCallback((): HTMLTextAreaElement | null => {
+  const compactInputRef = useRef<TextInputHandle>(null);
+  const getTextareaElement = useCallback((): TextInputHandle | null => {
+    if (compactInputRef.current) return compactInputRef.current;
     const textarea = containerRef.current?.querySelector('textarea');
     return textarea instanceof HTMLTextAreaElement ? textarea : null;
   }, []);
@@ -401,15 +405,10 @@ const SendBox: React.FC<{
   );
   const previousInputRef = useRef(input);
   const [slashSuppressed, setSlashSuppressed] = useState(false);
-  const [capabilityPicker, setCapabilityPicker] = useState<'session' | 'message' | null>(null);
-  const {
-    data: capabilityState,
-    error: capabilityStateError,
-    mutate: mutateCapabilities,
-  } = useSWR(
-    conversationContext?.conversation_id ? ['conversation-capabilities', conversationContext.conversation_id] : null,
-    () => ipcBridge.conversation.getCapabilities.invoke({ conversation_id: conversationContext!.conversation_id })
-  );
+  const [capabilityPicker, setCapabilityPicker] = useState<CapabilityPickerScope | null>(null);
+  const directory = useCapabilityDirectory(conversationContext?.conversation_id);
+  const capabilityState = directory.capabilities;
+  const capabilityStateError = directory.error;
   useAddEventListener(
     'sendbox.capabilities.open',
     (scope, id) => {
@@ -560,7 +559,7 @@ const SendBox: React.FC<{
   useEffect(() => {
     const timer = setTimeout(() => {
       if (containerRef.current && singleLineWidthRef.current === 0) {
-        const textarea = containerRef.current.querySelector('textarea');
+        const textarea = getTextareaElement();
         if (textarea) {
           // 保存单行模式下的可用宽度作为固定基准
           // Save the available width in single-line mode as a fixed baseline
@@ -606,7 +605,7 @@ const SendBox: React.FC<{
     // 检测内容宽度
     // Detect content width
     const frame = requestAnimationFrame(() => {
-      const textarea = containerRef.current?.querySelector('textarea');
+      const textarea = getTextareaElement();
       if (!textarea) {
         return;
       }
@@ -622,7 +621,7 @@ const SendBox: React.FC<{
         return;
       }
 
-      const textareaStyle = getComputedStyle(textarea);
+      const textareaStyle = getComputedStyle(inputNode(textarea));
       const fallbackFontSize = textareaStyle.fontSize || '14px';
       const fallbackFontFamily = textareaStyle.fontFamily || 'sans-serif';
       context.font = textareaStyle.font || `${fallbackFontSize} ${fallbackFontFamily}`.trim();
@@ -783,37 +782,7 @@ const SendBox: React.FC<{
   // The slash catalogue is intentionally broader than the conversation
   // snapshot: an unselected, user-available Skill/MCP may be enabled for one
   // message without changing the long-lived conversation configuration.
-  const loadedSkills = conversationContext?.loadedSkills ?? [];
-  const { data: skillIndex, error: skillIndexError } = useSWR('skills-index', () =>
-    ipcBridge.fs.listAvailableSkills.invoke()
-  );
-  const { data: mcpIndex, error: mcpIndexError } = useSWR('mcp-index', () => ipcBridge.mcpService.listServers.invoke());
-  const capabilitySlashCommands = useMemo<SlashCommandItem[]>(() => {
-    const loaded = new Set(capabilityState?.skill_ids ?? loadedSkills);
-    const skills = (skillIndex ?? []).map((skill) => ({
-      name: skill.name,
-      description: skill.description || t('conversation.skills.slashHint', { defaultValue: 'Skill' }),
-      kind: 'template' as const,
-      source: 'skill' as const,
-      selectionBehavior: 'insert' as const,
-      capability: { kind: 'skill' as const, key: skill.name, temporary: !loaded.has(skill.name) },
-    }));
-    const mcps = (mcpIndex ?? []).map((server) => ({
-      name: server.name,
-      description: server.description || t('conversation.mcp.selected', { defaultValue: 'MCP server' }),
-      kind: 'template' as const,
-      source: 'mcp' as const,
-      selectionBehavior: 'insert' as const,
-      capability: {
-        kind: 'mcp' as const,
-        key: server.id,
-        temporary: capabilityState
-          ? !capabilityState.mcp_ids.includes(server.id)
-          : !(conversationContext?.loadedMcpServers ?? []).includes(server.name),
-      },
-    }));
-    return [...skills, ...mcps];
-  }, [capabilityState, conversationContext?.loadedMcpServers, loadedSkills, mcpIndex, skillIndex, t]);
+  const capabilitySlashCommands = directory.commands;
 
   // Priority on name collisions: builtin > ACP agent commands > session skills.
   const mergedSlashCommands = useMemo(
@@ -1013,7 +982,7 @@ const SendBox: React.FC<{
     activeFocusGrantedRef.current = true;
     // Already focused (e.g. user clicked into this box, which drove selection
     // here via onFocused): latch it but leave the caret where the user put it.
-    if (document.activeElement === textarea) return;
+    if (inputNode(textarea).contains(document.activeElement)) return;
     textarea.focus();
     const end = textarea.value.length;
     textarea.setSelectionRange(end, end);
@@ -1051,7 +1020,7 @@ const SendBox: React.FC<{
         return;
       }
 
-      const textareaStyle = getComputedStyle(textarea);
+      const textareaStyle = getComputedStyle(inputNode(textarea));
       highlightLayer.style.direction = textareaStyle.direction;
       highlightLayer.style.fontFamily = textareaStyle.fontFamily;
       highlightLayer.style.fontSize = textareaStyle.fontSize;
@@ -1600,14 +1569,14 @@ const SendBox: React.FC<{
     conversation_id: conversationContext?.conversation_id,
     onTextPaste: (text: string) => {
       // 处理清理后的文本粘贴，在当前光标位置插入文本而不是替换整个内容
-      const textarea = document.activeElement as HTMLTextAreaElement;
-      if (textarea && textarea.tagName === 'TEXTAREA') {
+      const textarea = getTextareaElement();
+      if (textarea && inputNode(textarea).contains(document.activeElement)) {
         const cursorPosition = textarea.selectionStart;
         const current_value = textarea.value;
         const start = textarea.selectionStart ?? textarea.value.length;
         const end = textarea.selectionEnd ?? start;
         const newValue = current_value.slice(0, start) + text + current_value.slice(end);
-        setInput(newValue);
+        handleTextAreaChange(newValue);
         // 设置光标到插入文本后的位置
         setTimeout(() => {
           textarea.setSelectionRange(cursorPosition + text.length, cursorPosition + text.length);
@@ -1655,8 +1624,8 @@ const SendBox: React.FC<{
     (value: string) => {
       setInputRef.current(value);
       requestAnimationFrame(() => {
-        const textarea = containerRef.current?.querySelector('textarea');
-        if (!(textarea instanceof HTMLTextAreaElement)) {
+        const textarea = getTextareaElement();
+        if (!textarea) {
           return;
         }
         const caret = textarea.value.length;
@@ -1684,9 +1653,8 @@ const SendBox: React.FC<{
         return false;
       }
 
-      if (!(event.currentTarget instanceof HTMLTextAreaElement)) {
-        return false;
-      }
+      const textInput = getTextareaElement();
+      if (!textInput) return false;
 
       if (event.key === 'Escape' && historyNavigationIndex !== null) {
         event.preventDefault();
@@ -1699,7 +1667,7 @@ const SendBox: React.FC<{
       }
 
       if (event.key === 'ArrowUp') {
-        if (historyNavigationIndex === null && !isCaretOnFirstLine(event.currentTarget)) {
+        if (historyNavigationIndex === null && !isCaretOnFirstLine(textInput)) {
           return false;
         }
 
@@ -2245,6 +2213,29 @@ const SendBox: React.FC<{
     return segments;
   }, [highlightRanges, input, capabilityMentions, t]);
 
+  const handleInputKeyDown = createKeyDownHandler(handlePrimaryAction, (event) => {
+    if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) setSlashSuppressed(false);
+    if (handleCapabilityKeyDown(event)) return true;
+    if (promptInsertion.handleUndoKeyDown(event)) return true;
+    if (
+      promptData &&
+      !event.shiftKey &&
+      (event.key === 'Enter' || event.key === 'Tab') &&
+      /^\/prompt\s*$/.test(getTextareaElement()?.value ?? input)
+    ) {
+      event.preventDefault();
+      promptInsertion.requestPicker(true);
+      return true;
+    }
+    return (
+      handleAddToDraftShortcut(event) ||
+      handleAtSessionMenuKeyDown(event) ||
+      handleAtFileMenuKeyDown(event) ||
+      handleOverlayKeyDown(event) ||
+      handleHistoryKeyDown(event)
+    );
+  });
+
   return (
     <div className={`relative ${className ?? ''}`.trim()}>
       <CapabilityPicker
@@ -2263,11 +2254,13 @@ const SendBox: React.FC<{
             : capabilityState
         }
         commands={capabilitySlashCommands}
-        error={capabilityStateError || skillIndexError || mcpIndexError}
-        loading={!skillIndex || !mcpIndex}
+        error={directory.error}
+        loading={directory.loading}
         busy={Boolean(loading)}
         onClose={() => setCapabilityPicker(null)}
-        onSaved={(value) => void mutateCapabilities(value, false)}
+        onSaved={(value) => void directory.saved(value)}
+        onRetry={() => void directory.refresh()}
+        onRefresh={directory.refreshState}
         onSelect={(command) => slashController.onSelectCommand(command, { start: caretPosition, end: caretPosition })}
       />
       {topRightOverlay && (
@@ -2514,88 +2507,90 @@ const SendBox: React.FC<{
           >
             <div
               ref={highlightScrollRef}
-              aria-hidden={capabilityMentions.length ? undefined : true}
+              aria-hidden
               className={`sendbox-highlight-layer text-14px ${isMobile ? 'sendbox-input--mobile' : ''} ${isSingleLine ? 'sendbox-highlight-layer--single' : ''}`}
               data-testid='sendbox-highlight-layer'
-              style={!shouldUseHighlightOverlay ? { visibility: 'hidden' } : undefined}
+              style={!shouldUseHighlightOverlay || capabilityMentions.length ? { visibility: 'hidden' } : undefined}
             >
               {renderHighlightedInputValue()}
             </div>
-            <Input.TextArea
-              autoFocus={active && !isMobile}
-              disabled={disabled}
-              spellCheck={false}
-              value={input}
-              placeholder={
-                isMobileCompact
-                  ? (placeholder ?? (bottomHint as string | undefined) ?? sendboxHint)
-                  : placeholder
-                    ? `${placeholder}  ${bottomHint ?? sendboxHint}`
-                    : ((bottomHint as string | undefined) ?? sendboxHint)
-              }
-              className={`${shouldUseHighlightOverlay ? 'sendbox-highlight-textarea ' : ''}ps-0 pe-0 !b-none focus:shadow-none m-0 !bg-transparent !focus:bg-transparent !hover:bg-transparent lh-[20px] !resize-none text-14px ${isMobile ? 'sendbox-input--mobile' : ''}`}
-              data-testid='sendbox-input'
-              style={{
-                width: '100%',
-                flex: isSingleLine ? 1 : 'none',
-                minWidth: 0,
-                maxWidth: '100%',
-                marginLeft: 0,
-                marginRight: 0,
-                marginBottom: 0,
-                height: isSingleLine ? (isMobile ? '22px' : '20px') : 'auto',
-                minHeight: isSingleLine ? (isMobile ? '22px' : '20px') : '40px',
-                overflowY: isSingleLine ? 'hidden' : 'auto',
-                overflowX: 'hidden',
-                whiteSpace: isSingleLine ? 'nowrap' : 'pre-wrap',
-                textOverflow: isSingleLine ? 'ellipsis' : 'clip',
-                wordBreak: isSingleLine ? 'normal' : 'break-word',
-                overflowWrap: 'break-word',
-              }}
-              onChange={handleTextAreaChange}
-              onPaste={(event) => {
-                setSlashSuppressed(true);
-                onPaste(event);
-              }}
-              onTouchStart={markMobileFocusIntent}
-              onMouseDown={markMobileFocusIntent}
-              onClick={(event) => {
-                syncCaretPosition(event.target);
-              }}
-              onFocus={handleInputFocus}
-              onBlur={handleInputBlur}
-              onKeyUp={handleTextAreaKeyUp}
-              onSelect={(event) => {
-                syncCaretPosition(event.currentTarget);
-              }}
-              onScroll={(event) => {
-                syncHighlightScroll(event.currentTarget);
-              }}
-              {...compositionHandlers}
-              autoSize={isSingleLine ? false : { minRows: 1, maxRows: 10 }}
-              onKeyDown={createKeyDownHandler(handlePrimaryAction, (event) => {
-                if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) setSlashSuppressed(false);
-                if (handleCapabilityKeyDown(event)) return true;
-                if (promptInsertion.handleUndoKeyDown(event)) return true;
-                if (
-                  promptData &&
-                  !event.shiftKey &&
-                  (event.key === 'Enter' || event.key === 'Tab') &&
-                  /^\/prompt\s*$/.test(getTextareaElement()?.value ?? input)
-                ) {
-                  event.preventDefault();
-                  promptInsertion.requestPicker(true);
-                  return true;
+            {capabilityMentions.length > 0 ? (
+              <CompactInput
+                ref={compactInputRef}
+                value={input}
+                mentions={capabilityMentions}
+                references={highlightRanges.filter((range) => !('key' in range))}
+                disabled={disabled}
+                onChange={handleTextAreaChange}
+                onCaretChange={setCaretPosition}
+                onRemove={removeCapability}
+                onKeyDownCapture={handleInputKeyDown}
+                onPaste={(event) => {
+                  setSlashSuppressed(true);
+                  onPaste(event);
+                }}
+                onFocus={handleInputFocus}
+                onBlur={handleInputBlur}
+                onMouseDown={markMobileFocusIntent}
+                onTouchStart={markMobileFocusIntent}
+                {...compositionHandlers}
+              />
+            ) : (
+              <Input.TextArea
+                autoFocus={active && !isMobile}
+                disabled={disabled}
+                spellCheck={false}
+                value={input}
+                placeholder={
+                  isMobileCompact
+                    ? (placeholder ?? (bottomHint as string | undefined) ?? sendboxHint)
+                    : placeholder
+                      ? `${placeholder}  ${bottomHint ?? sendboxHint}`
+                      : ((bottomHint as string | undefined) ?? sendboxHint)
                 }
-                return (
-                  handleAddToDraftShortcut(event) ||
-                  handleAtSessionMenuKeyDown(event) ||
-                  handleAtFileMenuKeyDown(event) ||
-                  handleOverlayKeyDown(event) ||
-                  handleHistoryKeyDown(event)
-                );
-              })}
-            ></Input.TextArea>
+                className={`${shouldUseHighlightOverlay ? 'sendbox-highlight-textarea ' : ''}ps-0 pe-0 !b-none focus:shadow-none m-0 !bg-transparent !focus:bg-transparent !hover:bg-transparent lh-[20px] !resize-none text-14px ${isMobile ? 'sendbox-input--mobile' : ''}`}
+                data-testid='sendbox-input'
+                style={{
+                  width: '100%',
+                  flex: isSingleLine ? 1 : 'none',
+                  minWidth: 0,
+                  maxWidth: '100%',
+                  marginLeft: 0,
+                  marginRight: 0,
+                  marginBottom: 0,
+                  height: isSingleLine ? (isMobile ? '22px' : '20px') : 'auto',
+                  minHeight: isSingleLine ? (isMobile ? '22px' : '20px') : '40px',
+                  overflowY: isSingleLine ? 'hidden' : 'auto',
+                  overflowX: 'hidden',
+                  whiteSpace: isSingleLine ? 'nowrap' : 'pre-wrap',
+                  textOverflow: isSingleLine ? 'ellipsis' : 'clip',
+                  wordBreak: isSingleLine ? 'normal' : 'break-word',
+                  overflowWrap: 'break-word',
+                }}
+                onChange={handleTextAreaChange}
+                onPaste={(event) => {
+                  setSlashSuppressed(true);
+                  onPaste(event);
+                }}
+                onTouchStart={markMobileFocusIntent}
+                onMouseDown={markMobileFocusIntent}
+                onClick={(event) => {
+                  syncCaretPosition(event.target);
+                }}
+                onFocus={handleInputFocus}
+                onBlur={handleInputBlur}
+                onKeyUp={handleTextAreaKeyUp}
+                onSelect={(event) => {
+                  syncCaretPosition(event.currentTarget);
+                }}
+                onScroll={(event) => {
+                  syncHighlightScroll(event.currentTarget);
+                }}
+                {...compositionHandlers}
+                autoSize={isSingleLine ? false : { minRows: 1, maxRows: 10 }}
+                onKeyDown={handleInputKeyDown}
+              ></Input.TextArea>
+            )}
           </div>
           {isSingleLine && (
             <div className='flex items-center gap-1'>

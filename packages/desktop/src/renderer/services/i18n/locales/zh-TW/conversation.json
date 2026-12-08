@@ -977,12 +977,54 @@
     },
     "otherCommands": "其他命令",
     "labelChanged": "能力標籤已變動，請重新選擇要指定的能力。",
-    "unavailable": "能力目前不可用；取消勾選可從會話中移除。"
+    "unavailable": "能力目前不可用；取消勾選可從會話中移除。",
+    "manage": "管理會話能力",
+    "addSelected": "加入所選",
+    "pending": "待加入：{{count}}",
+    "alreadyAdded": "已加入會話",
+    "revisionConflict": "設定已變更，請核對重新整理後的選擇並再次提交。",
+    "empty": "沒有符合的能力"
   },
   "interactive": {
     "title": "互動式回答",
     "hint": "作用於本對話的下一次請求，新對話預設文字。請勿在表單中輸入密碼或 API Key。",
     "unavailable": "請啟用相容外掛，並使用內建 aionrs／受管理模型鏈路；其他後端尚未驗證。",
     "failed": "對話模式儲存失敗。"
+  },
+  "fileChanges": {
+    "title": "已編輯 {{count}} 個檔案",
+    "noNet": "本輪無淨檔案變化",
+    "knownText": "已知文本淨變化",
+    "view": "檢視更改",
+    "history": "歷史差异（唯讀）",
+    "partial": "僅展示已採集變更，採集尚不完整。",
+    "expand": "展開全部 {{count}} 個檔案",
+    "collapse": "收起檔案列表",
+    "readFailed": "檔案變更讀取失敗。",
+    "openedHistory": "歷史差异已在预览區打開。",
+    "current": "打開當前檔案",
+    "currentFailed": "當前檔案打開失敗。",
+    "states": {
+      "available": "差异可用",
+      "binary": "二進制檔案，不提供行差异",
+      "too_large": "超過容量，沒有完整差异",
+      "incomplete": "前后版本依据不完整",
+      "conflict": "版本鏈存在衝突",
+      "no_net_change": "已恢復原內容"
+    },
+    "phases": {
+      "completed": "已完成",
+      "canceled": "已取消",
+      "failed": "失敗",
+      "interrupted": "中断"
+    },
+    "types": {
+      "added": "新增",
+      "modified": "修改",
+      "deleted": "刪除",
+      "renamed": "重命名"
+    },
+    "noneConfirmed": "尚無已確認檔案變更",
+    "uncollected": "本輪檔案變更未收集"
   }
 }

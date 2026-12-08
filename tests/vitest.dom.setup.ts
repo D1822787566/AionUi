@@ -97,3 +97,9 @@ if (typeof globalThis.localStorage === 'undefined' || typeof globalThis.localSto
     Object.defineProperty(window, 'localStorage', { value: localStorageMock, writable: true });
   }
 }
+
+// jsdom has no layout; CodeMirror measures ranges as well as elements.
+if (!Range.prototype.getClientRects) {
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+}

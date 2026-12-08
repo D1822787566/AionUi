@@ -977,12 +977,54 @@
     },
     "otherCommands": "其他命令",
     "labelChanged": "能力标签已被改动，请重新选择要指定的能力。",
-    "unavailable": "能力当前不可用；取消勾选可从会话中移除。"
+    "unavailable": "能力当前不可用；取消勾选可从会话中移除。",
+    "manage": "管理会话能力",
+    "addSelected": "添加所选",
+    "pending": "待添加：{{count}}",
+    "alreadyAdded": "已加入会话",
+    "revisionConflict": "配置已变更，请核对刷新后的选择并再次提交。",
+    "empty": "没有匹配的能力"
   },
   "interactive": {
     "title": "交互式回答",
     "hint": "作用于本会话的下一次请求，新会话默认文字。请勿在表单中输入密码或 API Key。",
     "unavailable": "请启用兼容插件，并使用内置 aionrs／托管模型链路；其他后端尚未验证。",
     "failed": "会话模式保存失败。"
+  },
+  "fileChanges": {
+    "title": "已编辑 {{count}} 个文件",
+    "noNet": "本轮无净文件变化",
+    "knownText": "已知文本净变化",
+    "view": "查看更改",
+    "history": "历史差异（只读）",
+    "partial": "仅展示已采集变更，采集尚不完整。",
+    "expand": "展开全部 {{count}} 个文件",
+    "collapse": "收起文件列表",
+    "readFailed": "文件变更读取失败。",
+    "openedHistory": "历史差异已在预览区打开。",
+    "current": "打开当前文件",
+    "currentFailed": "当前文件打开失败。",
+    "states": {
+      "available": "差异可用",
+      "binary": "二进制文件，不提供行差异",
+      "too_large": "超过容量，没有完整差异",
+      "incomplete": "前后版本依据不完整",
+      "conflict": "版本链存在冲突",
+      "no_net_change": "已恢复原内容"
+    },
+    "phases": {
+      "completed": "已完成",
+      "canceled": "已取消",
+      "failed": "失败",
+      "interrupted": "中断"
+    },
+    "types": {
+      "added": "新增",
+      "modified": "修改",
+      "deleted": "删除",
+      "renamed": "重命名"
+    },
+    "noneConfirmed": "尚无已确认文件变更",
+    "uncollected": "本轮文件变更未采集"
   }
 }
