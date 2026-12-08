@@ -3,6 +3,7 @@ import { Alert, Button, Collapse, Typography } from '@arco-design/web-react';
 import { useTranslation } from 'react-i18next';
 import { interactiveApi } from '@/common/chat/interactive/api';
 import type { BlockResponse, InteractionState } from '@/common/chat/interactive/types';
+import { conversation as conversationIpc } from '@/common/adapter/ipcBridge';
 import { useInteractiveRuntime } from './useInteractiveRuntime';
 import { buildFrameDocument, validFrameMessage } from './frame';
 import { summarizeSpec } from '@/common/chat/interactive/summary';
@@ -21,10 +22,20 @@ export default function InteractiveAnswer({ conversation, message, line, raw, se
   const { runtime, available, runtimeKey } = useInteractiveRuntime();
   const identity = useMemo(() => ({ conversation, message, line }), [conversation, message, line]);
   const [attempt, setAttempt] = useState(0);
+  const completionRetry = useRef(false);
   const loadKey = JSON.stringify([identity, raw, settled, runtimeKey, !!runtime, attempt]);
   const [record, setRecord] = useState<{ key: string; data: BlockResponse }>();
   const [loadError, setLoadError] = useState(false);
   const block = record?.key === loadKey ? record.data : undefined;
+  useEffect(() => {
+    if (settled) return;
+    completionRetry.current = false;
+    return conversationIpc.turnCompleted.on((event) => {
+      if (event.session_id !== conversation || completionRetry.current) return;
+      completionRetry.current = true;
+      setAttempt((value) => value + 1);
+    });
+  }, [settled, conversation, identity]);
   useEffect(() => {
     let disposed = false;
     setLoadError(false);
