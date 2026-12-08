@@ -25,80 +25,112 @@ const display = (v: unknown): string =>
     : typeof v === 'object' && v !== null && 'formatted' in v
       ? String(v.formatted)
       : String(v ?? '');
+const chartColor = (index: number): string =>
+  index < 6
+    ? `var(--chart-${index})`
+    : `hsl(calc(var(--chart-hue-start) + ${index} * var(--chart-hue-step)) var(--chart-saturation) var(--chart-lightness))`;
+
 function Chart({ node }: { node: Node }) {
   const data = node.data as Array<{ label: string; value: number }>;
-  const max = Math.max(1, ...data.map((d) => Math.abs(Number(d.value))));
+  const max = Math.max(0, ...data.map((d) => Math.abs(Number(d.value)))) || 1;
   if (node.kind === 'donut') {
-    const total = data.reduce((sum, d) => sum + Math.max(0, Number(d.value)), 0) || 1;
+    // Scale before summing so finite large inputs cannot overflow the total.
+    const total = data.reduce((sum, d) => sum + Math.max(0, Number(d.value)) / max, 0);
     let offset = 0;
+    const items = data.map((d, index) => {
+      const fraction = total > 0 ? Math.max(0, Number(d.value)) / max / total : 0;
+      const start = offset;
+      offset += fraction;
+      return { ...d, fraction, start, color: chartColor(index), percent: `${Number((fraction * 100).toFixed(1))}%` };
+    });
     return (
-      <div className='chart'>
-        <svg viewBox='0 0 200 140' role='img' aria-label={String(node.kind)}>
-          {data.map((d, i) => {
-            const fraction = Math.max(0, Number(d.value)) / total;
-            const start = offset;
-            offset += fraction;
-            return (
-              <circle
-                key={i}
-                cx='100'
-                cy='70'
-                r='48'
-                fill='none'
-                stroke={`var(--chart-${i % 6})`}
-                strokeWidth='22'
-                pathLength='1'
-                strokeDasharray={`${fraction} ${1 - fraction}`}
-                strokeDashoffset={-start}
-                transform='rotate(-90 100 70)'
-              />
-            );
-          })}
+      <div className='chart chart-donut'>
+        <svg viewBox='0 0 160 160' role='img' aria-label={String(node.kind)}>
+          <title>{items.map((d) => `${d.label}: ${display(d.value)} (${d.percent})`).join('; ')}</title>
+          <circle className='chart-ring-track' cx='80' cy='80' r='56' fill='none' strokeWidth='22' />
+          {items.map((d, i) => (
+            <circle
+              key={i}
+              data-item={i}
+              cx='80'
+              cy='80'
+              r='56'
+              fill='none'
+              stroke={d.color}
+              strokeWidth='22'
+              pathLength='1'
+              strokeDasharray={`${d.fraction} ${1 - d.fraction}`}
+              strokeDashoffset={-d.start}
+              transform='rotate(-90 80 80)'
+            >
+              <title>{`${d.label}: ${display(d.value)} (${d.percent})`}</title>
+            </circle>
+          ))}
         </svg>
-        <ul>
-          {data.map((d, i) => (
-            <li key={i}>
-              {d.label}: {display(d.value)}
+        <ul className='chart-legend'>
+          {items.map((d, i) => (
+            <li key={i} className='chart-legend-item'>
+              <span className='chart-legend-swatch' aria-hidden='true' style={{ backgroundColor: d.color }} />
+              <span className='chart-legend-label'>{d.label}</span>
+              <strong className='chart-number'>{display(d.value)}</strong>
+              <span className='chart-number chart-percent'>{d.percent}</span>
             </li>
           ))}
         </ul>
       </div>
     );
   }
-  const points = data
-    .map((d, i) => `${20 + (i / Math.max(1, data.length - 1)) * 360},${120 - (Number(d.value) / max) * 95}`)
-    .join(' ');
+  if (node.kind !== 'line') {
+    const signed = data.some((d) => Number(d.value) < 0);
+    return (
+      <ul className='chart chart-bars'>
+        {data.map((d, i) => {
+          const width = (Math.abs(Number(d.value)) / max) * (signed ? 50 : 100);
+          const left = signed ? (Number(d.value) < 0 ? 50 - width : 50) : 0;
+          return (
+            <li key={i} className='chart-bar-row'>
+              <span className='chart-bar-label'>{d.label}</span>
+              <div className='chart-bar-track' aria-hidden='true' title={`${d.label}: ${display(d.value)}`}>
+                <span className='chart-bar-zero' style={{ left: signed ? '50%' : '0%' }} />
+                <span className='chart-bar-fill' style={{ left: `${left}%`, width: `${width}%` }} />
+              </div>
+              <strong className='chart-number'>{display(d.value)}</strong>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+  const low = Math.min(0, ...data.map((d) => Number(d.value) / max));
+  const high = Math.max(0, ...data.map((d) => Number(d.value) / max));
+  const x = (index: number) => 20 + (index / Math.max(1, data.length - 1)) * 360;
+  const y = (value: number) => 120 - ((value / max - low) / (high - low || 1)) * 95;
+  const points = data.map((d, i) => `${x(i)},${y(Number(d.value))}`).join(' ');
   return (
-    <div className='chart'>
-      <svg viewBox='0 0 400 150' role='img' aria-label={String(node.kind || 'bars')}>
-        {node.kind === 'line' ? (
-          <polyline points={points} fill='none' stroke='var(--color-primary)' strokeWidth='3' />
-        ) : (
-          data.map((d, i) => (
-            <rect
-              key={i}
-              x={20 + (i * 360) / Math.max(1, data.length)}
-              y={120 - (Math.max(0, Number(d.value)) / max) * 95}
-              width={Math.max(1, 300 / Math.max(1, data.length))}
-              height={(Math.abs(Number(d.value)) / max) * 95}
-              fill='var(--color-primary)'
-            />
-          ))
-        )}
+    <div className='chart chart-line'>
+      <svg viewBox='0 0 400 150' role='img' aria-label='line'>
+        <title>{data.map((d, i) => `${i + 1}. ${d.label}: ${display(d.value)}`).join('; ')}</title>
+        <polyline points={points} fill='none' stroke='var(--color-primary)' strokeWidth='3' />
+        {data.map((d, i) => (
+          <circle key={i} cx={x(i)} cy={y(Number(d.value))} r='3' fill='var(--color-primary)'>
+            <title>{`${i + 1}. ${d.label}: ${display(d.value)}`}</title>
+          </circle>
+        ))}
         {data.length <= 12 &&
           data.map((d, i) => (
-            <text key={i} x={20 + (i * 360) / Math.max(1, data.length)} y='143' fill='currentColor' fontSize='10'>
-              {d.label}
+            <text key={i} x={x(i)} y='143' textAnchor='middle' fill='currentColor' fontSize='10'>
+              {i + 1}
             </text>
           ))}
       </svg>
-      <div className='chart-values'>
+      <ol className='chart-line-values'>
         {data.map((d, i) => (
-          <span key={i}>
-            {d.label}: {display(d.value)}
-          </span>
+          <li key={i}>
+            <span>{d.label}</span>
+            <strong className='chart-number'>{display(d.value)}</strong>
+          </li>
         ))}
-      </div>
+      </ol>
     </div>
   );
 }

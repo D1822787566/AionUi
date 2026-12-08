@@ -22,3 +22,150 @@ it('selects an option without a native label forwarding a second click to the hi
     expect(onStateChange).toHaveBeenLastCalledWith(expect.objectContaining({ fields: { sort: '名称' } }))
   );
 });
+
+it('keeps every long bar label next to its value without writing long labels into an SVG axis', () => {
+  const data = Array.from({ length: 10 }, (_, i) => ({ label: `第${i + 1}家超长中文客户名称与业务部门`, value: i }));
+  const { container } = render(
+    <GenuiBlock spec={{ items: [{ type: 'chart', kind: 'bars', data }] }} stateKey='bars' animateEntrance={false} />
+  );
+  expect([...container.querySelectorAll('.chart-bar-label')].map((node) => node.textContent)).toEqual(
+    data.map((d) => d.label)
+  );
+  expect([...container.querySelectorAll('.chart-number')].map((node) => node.textContent)).toEqual(
+    data.map((d) => String(d.value))
+  );
+  expect(container.querySelector('svg text')).toBeNull();
+});
+
+it('uses the same color mapping for each donut segment and its named numeric legend, beyond six items', () => {
+  const data = Array.from({ length: 9 }, (_, i) => ({ label: `分类${i + 1}`, value: i + 1 }));
+  const { container } = render(
+    <GenuiBlock spec={{ items: [{ type: 'chart', kind: 'donut', data }] }} stateKey='donut' animateEntrance={false} />
+  );
+  const segments = [...container.querySelectorAll<SVGCircleElement>('circle[data-item]')];
+  const rows = [...container.querySelectorAll('.chart-legend-item')];
+  expect(rows.map((row) => row.querySelector('.chart-legend-label')?.textContent)).toEqual(data.map((d) => d.label));
+  expect(rows.map((row) => row.querySelector<HTMLElement>('.chart-legend-swatch')?.getAttribute('style'))).toEqual(
+    segments.map((segment) => `background-color: ${segment.getAttribute('stroke')};`)
+  );
+  expect(new Set(segments.map((segment) => segment.getAttribute('stroke'))).size).toBe(9);
+});
+
+it('shows zero-total donut data without invalid fractions and preserves every zero value', () => {
+  const { container } = render(
+    <GenuiBlock
+      spec={{
+        items: [
+          {
+            type: 'chart',
+            kind: 'donut',
+            data: [
+              { label: '零 A', value: 0 },
+              { label: '零 B', value: 0 },
+            ],
+          },
+        ],
+      }}
+      stateKey='zero'
+      animateEntrance={false}
+    />
+  );
+  expect([...container.querySelectorAll('.chart-percent')].map((node) => node.textContent)).toEqual(['0%', '0%']);
+  expect(container.querySelector('.chart-ring-track')).not.toBeNull();
+  expect(container.innerHTML).not.toMatch(/NaN|Infinity/);
+});
+
+it('keeps signed bars on opposite sides of the same zero baseline', () => {
+  const { container } = render(
+    <GenuiBlock
+      spec={{
+        items: [
+          {
+            type: 'chart',
+            kind: 'bars',
+            data: [
+              { label: '负数', value: -4 },
+              { label: '正数', value: 2 },
+            ],
+          },
+        ],
+      }}
+      stateKey='signed'
+      animateEntrance={false}
+    />
+  );
+  const fills = [...container.querySelectorAll<HTMLElement>('.chart-bar-fill')];
+  expect(fills.map((node) => [node.style.left, node.style.width])).toEqual([
+    ['0%', '50%'],
+    ['50%', '25%'],
+  ]);
+  expect([...container.querySelectorAll<HTMLElement>('.chart-bar-zero')].map((node) => node.style.left)).toEqual([
+    '50%',
+    '50%',
+  ]);
+});
+
+it('uses short numbered line ticks with complete corresponding names and preserves signed points inside the plot', () => {
+  const data = [
+    { label: '超长的客户分类名称一', value: -4 },
+    { label: '超长的客户分类名称二', value: 2 },
+  ];
+  const { container } = render(
+    <GenuiBlock spec={{ items: [{ type: 'chart', kind: 'line', data }] }} stateKey='line' animateEntrance={false} />
+  );
+  expect([...container.querySelectorAll('svg text')].map((node) => node.textContent)).toEqual(['1', '2']);
+  expect([...container.querySelectorAll('.chart-line-values span')].map((node) => node.textContent)).toEqual(
+    data.map((d) => d.label)
+  );
+  expect(container.querySelector('polyline')?.getAttribute('points')).toBe('20,120 380,25');
+});
+
+it('renders empty chart collections without invalid coordinates', () => {
+  const { container } = render(
+    <GenuiBlock
+      spec={{
+        items: [
+          { type: 'chart', kind: 'bars', data: [] },
+          { type: 'chart', kind: 'donut', data: [] },
+          { type: 'chart', kind: 'line', data: [] },
+        ],
+      }}
+      stateKey='empty-charts'
+      animateEntrance={false}
+    />
+  );
+  expect(container.querySelectorAll('.chart')).toHaveLength(3);
+  expect(container.innerHTML).not.toMatch(/NaN|Infinity/);
+});
+
+it('normalizes very large finite chart values before summing percentages or finding line coordinates', () => {
+  const { container } = render(
+    <GenuiBlock
+      spec={{
+        items: [
+          {
+            type: 'chart',
+            kind: 'donut',
+            data: [
+              { label: 'A', value: 1e308 },
+              { label: 'B', value: 1e308 },
+            ],
+          },
+          {
+            type: 'chart',
+            kind: 'line',
+            data: [
+              { label: '负', value: -1e308 },
+              { label: '正', value: 1e308 },
+            ],
+          },
+        ],
+      }}
+      stateKey='large-values'
+      animateEntrance={false}
+    />
+  );
+  expect([...container.querySelectorAll('.chart-percent')].map((node) => node.textContent)).toEqual(['50%', '50%']);
+  expect(container.querySelector('polyline')?.getAttribute('points')).toBe('20,120 380,25');
+  expect(container.innerHTML).not.toMatch(/NaN|Infinity/);
+});
