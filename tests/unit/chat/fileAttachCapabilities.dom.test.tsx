@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import FileAttachButton from '@/renderer/components/media/FileAttachButton';
+import { Menu } from '@arco-design/web-react';
 
 const environment = vi.hoisted(() => ({ desktop: true }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -21,7 +22,7 @@ vi.mock('@/renderer/components/chat/SendBox/Capabilities/directory', () => ({
   }),
 }));
 vi.mock('@/renderer/components/chat/SendBox/CapabilityPicker', () => ({
-  default: () => <div data-testid='capability-list' />,
+  default: () => <Menu.Item key='test-capability'>Test capability</Menu.Item>,
 }));
 vi.mock('@/renderer/services/FileService', () => ({ FileService: {} }));
 vi.mock('@/renderer/utils/platform', () => ({ isElectronDesktop: () => environment.desktop }));
@@ -43,6 +44,12 @@ const setup = async () => {
   return { openFiles };
 };
 describe('conversation native plus menu', () => {
+  it('keeps the native dropdown open when a capability checkbox row is selected', async () => {
+    await setup();
+    fireEvent.mouseEnter(screen.getByText(/settings.capabilitiesTab.skills/).closest('.arco-dropdown-menu-pop')!);
+    fireEvent.click(await screen.findByText('Test capability'));
+    await waitFor(() => expect(screen.getByText(/settings.capabilitiesTab.skills/)).toBeVisible());
+  });
   it('uses the creation-page menu order without separate management or global-settings items', async () => {
     await setup();
     const menu = screen.getByRole('menu');

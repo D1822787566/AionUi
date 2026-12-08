@@ -29,7 +29,7 @@ type Props = {
 export default function CapabilityPicker({
   scope,
   conversationId,
-  capabilities,
+  capabilities: receivedCapabilities,
   commands,
   error,
   loading,
@@ -42,6 +42,13 @@ export default function CapabilityPicker({
   onRefresh,
 }: Props) {
   const { t } = useTranslation();
+  const [confirmed, setConfirmed] = useState<{ conversationId?: string; value: ConversationCapabilities }>();
+  const capabilities =
+    confirmed?.conversationId === conversationId &&
+    confirmed &&
+    confirmed.value.revision > (receivedCapabilities?.revision ?? -1)
+      ? confirmed.value
+      : receivedCapabilities;
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -84,13 +91,15 @@ export default function CapabilityPicker({
         skill_ids: nextKeys.filter((key) => key.startsWith('skill:')).map((key) => key.slice(6)),
         mcp_ids: nextKeys.filter((key) => key.startsWith('mcp:')).map((key) => key.slice(4)),
       });
+      setConfirmed({ conversationId, value: result });
       onSaved(result);
       if (closeAfterSave) onClose();
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : t('conversation.capabilities.saveFailed');
       if (reason.includes('CAPABILITY_REVISION_CONFLICT') && onRefresh) {
         try {
-          await onRefresh();
+          const refreshed = await onRefresh();
+          if (refreshed) setConfirmed({ conversationId, value: refreshed });
           if (append)
             setSelected((keys) =>
               keys.filter((key) => commands.some((item) => `${item.capability?.kind}:${item.capability?.key}` === key))
@@ -109,13 +118,6 @@ export default function CapabilityPicker({
   const save = async () => {
     if (append && !pending.length) return;
     await persist(append ? [...new Set([...savedKeys, ...pending])] : selected, true);
-  };
-  const remove = (key: string) => {
-    if (savedKeys.includes(key))
-      void persist(
-        savedKeys.filter((saved) => saved !== key),
-        false
-      );
   };
   const blocked = !supported || busy || Boolean(error) || loading || saving;
   const footer = session ? (
@@ -156,7 +158,11 @@ export default function CapabilityPicker({
       `${item.name} ${item.description ?? ''}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())
     );
     return (
-      <div className='min-w-240px max-w-[calc(100vw-48px)]' onClick={(event) => event.stopPropagation()}>
+      <div
+        className='min-w-240px max-w-[calc(100vw-48px)]'
+        aria-busy={saving}
+        onClick={(event) => event.stopPropagation()}
+      >
         {failure && <Alert type='error' content={failure} className='mb-8px' />}
         {error ? (
           <Alert
@@ -193,10 +199,8 @@ export default function CapabilityPicker({
               {rows.map((item) => {
                 const saved = savedKeys.includes(item.key);
                 const toggle = () => {
-                  if (!blocked && !saved)
-                    setSelected((prev) =>
-                      prev.includes(item.key) ? prev.filter((key) => key !== item.key) : [...prev, item.key]
-                    );
+                  if (!blocked)
+                    void persist(saved ? savedKeys.filter((key) => key !== item.key) : [...savedKeys, item.key], false);
                 };
                 return (
                   <Menu.Item
@@ -209,8 +213,8 @@ export default function CapabilityPicker({
                   >
                     <div className={`flex items-center gap-8px ${styles.pickerRow}`}>
                       <Checkbox
-                        checked={saved || selected.includes(item.key)}
-                        disabled={blocked || saved}
+                        checked={saved}
+                        disabled={blocked}
                         onClick={(event) => event.stopPropagation()}
                         onChange={toggle}
                       >
@@ -218,25 +222,6 @@ export default function CapabilityPicker({
                           {item.name}
                         </span>
                       </Checkbox>
-                      {saved && (
-                        <>
-                          <span className='text-12px text-t-secondary flex-1'>
-                            {t('conversation.capabilities.alreadyAdded')}
-                          </span>
-                          <Button
-                            type='text'
-                            size='mini'
-                            disabled={blocked}
-                            aria-label={`${t('common.remove')} ${item.name}`}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              remove(item.key);
-                            }}
-                          >
-                            {t('common.remove')}
-                          </Button>
-                        </>
-                      )}
                     </div>
                     {item.description && <div className='text-12px text-t-secondary mt-4px'>{item.description}</div>}
                     {scope === 'mcp' &&
@@ -254,7 +239,6 @@ export default function CapabilityPicker({
             </CapabilityMenuList>
           </>
         )}
-        <div className='px-8px pb-6px'>{footer}</div>
       </div>
     );
   }

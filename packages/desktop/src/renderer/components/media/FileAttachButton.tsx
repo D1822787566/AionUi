@@ -79,6 +79,7 @@ const FileAttachButton: React.FC<FileAttachButtonProps> = ({
           closeMenu();
           fileInputRef.current?.click();
         } else if (key === 'mcp-settings') handleOpenMcpSettings();
+        else return false; // Keep capability checkboxes open; Arco otherwise closes the dropdown after every item.
       }}
     >
       <Menu.Item key='file'>
