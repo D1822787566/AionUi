@@ -181,6 +181,12 @@ const renderActionRow = (overrides: Partial<React.ComponentProps<typeof GuidActi
   );
 
 describe('GuidActionRow skill/MCP submenu search', () => {
+  it.each([false, true])('removes the redundant message-specific entry (mobile: %s)', (isMobile) => {
+    environment.isMobile = isMobile;
+    renderActionRow();
+    expect(screen.queryByText('conversation.capabilities.message')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('specify-capabilities')).not.toBeInTheDocument();
+  });
   beforeEach(() => {
     vi.clearAllMocks();
     environment.isMobile = false;

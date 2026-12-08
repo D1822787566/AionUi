@@ -5,7 +5,6 @@
  */
 
 import type { IConversationMcpStatus } from '@/common/config/storage';
-import { ipcBridge } from '@/common';
 import { Button, Message, Trigger } from '@arco-design/web-react';
 import { FolderOpen, Lightning, Paperclip, Plus, Right, Shield } from '@icon-park/react';
 import { useConversationContextSafe } from '@/renderer/hooks/context/ConversationContext';
@@ -154,21 +153,18 @@ const FileAttachButton: React.FC<FileAttachButtonProps> = ({
           </Button>
         </Trigger>
       ))}
-      {(['message', 'session'] as const).map((scope) => (
-        <Button
-          key={scope}
-          type='text'
-          long
-          className='text-left!'
-          onClick={() => {
-            closeMenu();
-            if (conversationContext?.conversation_id)
-              emitter.emit('sendbox.capabilities.open', scope, conversationContext.conversation_id);
-          }}
-        >
-          {t(scope === 'session' ? 'conversation.capabilities.manage' : 'conversation.capabilities.message')}
-        </Button>
-      ))}
+      <Button
+        type='text'
+        long
+        className='text-left!'
+        onClick={() => {
+          closeMenu();
+          if (conversationContext?.conversation_id)
+            emitter.emit('sendbox.capabilities.open', 'session', conversationContext.conversation_id);
+        }}
+      >
+        {t('conversation.capabilities.manage')}
+      </Button>
       <Button type='text' long className='text-left!' onClick={handleOpenMcpSettings}>
         {t('conversation.mcp.openSettings')}
       </Button>

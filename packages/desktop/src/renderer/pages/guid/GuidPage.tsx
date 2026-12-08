@@ -7,7 +7,6 @@ import type { TextInputHandle } from '@/renderer/components/chat/SendBox/Capabil
 
 import { DraftInteractiveModeToggle } from '@/renderer/components/Markdown/InteractiveAnswer/InteractiveModeToggle';
 import { useInteractiveRuntime } from '@/renderer/components/Markdown/InteractiveAnswer/useInteractiveRuntime';
-import CapabilityPicker from '@/renderer/components/chat/SendBox/CapabilityPicker';
 import {
   findCapabilityQueryAtCaret,
   insertCapabilityMention,
@@ -218,7 +217,6 @@ const GuidPage: React.FC = () => {
   );
   const [caretPosition, setCaretPosition] = useState(0);
   const [slashEnabled, setSlashEnabled] = useState(true);
-  const [capabilityPickerOpen, setCapabilityPickerOpen] = useState(false);
   const guidCapabilityCommands = useMemo<SlashCommandItem[]>(
     () => [
       ...allSkills.map((skill) => ({
@@ -728,7 +726,6 @@ const GuidPage: React.FC = () => {
       onToggleSkill={handleToggleSkill}
       mcpServers={availableMcpServers}
       selectedMcpServerIds={guidSelectedMcpServerIds ?? []}
-      onSpecifyCapabilities={() => setCapabilityPickerOpen(true)}
       onToggleMcpServer={handleToggleMcpServer}
       speechInputNode={
         <SpeechInputButton onLiveTranscript={handleLiveTranscript} onTranscript={handleSpeechTranscript} />
@@ -758,21 +755,6 @@ const GuidPage: React.FC = () => {
 
   return (
     <ConfigProvider getPopupContainer={() => guidContainerRef.current || document.body}>
-      <CapabilityPicker
-        scope={capabilityPickerOpen ? 'message' : null}
-        commands={guidCapabilityCommands}
-        onClose={() => setCapabilityPickerOpen(false)}
-        onSaved={() => {}}
-        capabilities={{
-          revision: 0,
-          skill_ids: selectedSkillNames,
-          mcp_ids: guidSelectedMcpServerIds ?? [],
-          mcp_statuses: [],
-          supports_session_update: false,
-          supports_turn_selection: agentSelection.selectedAssistantBackend === 'aionrs',
-        }}
-        onSelect={(command) => slashController.onSelectCommand(command, { start: caretPosition, end: caretPosition })}
-      />
       <div ref={guidContainerRef} className={styles.guidContainer}>
         <div className={styles.guidLayout}>
           <div className={styles.heroHeader}>
