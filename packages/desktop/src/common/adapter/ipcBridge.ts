@@ -1,3 +1,4 @@
+import type { TurnFileChanges, TurnFileChangesList, TurnFileDiff } from '../types/platform/turnFileChanges';
 /**
  * @license
  * Copyright 2025 AionUi (aionui.com)
@@ -456,6 +457,21 @@ export const conversation = {
     (p) => `/api/conversations/${p.conversation_id}/asks/${encodeURIComponent(p.request_id)}/answer`,
     (p) => (p.decline ? { decline: true } : { answers: p.answers ?? [] })
   ),
+  listTurnFileChanges: httpGet<TurnFileChangesList, { conversation_id: string; turn_ids: string[] }>(
+    (p) =>
+      `/api/conversations/${encodeURIComponent(p.conversation_id)}/file-changes?turn_ids=${encodeURIComponent(p.turn_ids.join(','))}`
+  ),
+  getTurnFileDiff: httpGet<TurnFileDiff, { conversation_id: string; turn_id: string; file_id: string }>(
+    (p) =>
+      `/api/conversations/${encodeURIComponent(p.conversation_id)}/file-changes/${encodeURIComponent(p.turn_id)}/${encodeURIComponent(p.file_id)}/diff`
+  ),
+  fileChanges: wsEmitter<{
+    user_id: string;
+    summary?: TurnFileChanges;
+    conversation_id?: string;
+    turn_id?: string;
+    storage_error?: boolean;
+  }>('conversation.fileChanges'),
   listArtifacts: httpGet<IConversationArtifact[], { conversation_id: string }>(
     (p) => `/api/conversations/${p.conversation_id}/artifacts`
   ),

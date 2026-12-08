@@ -1,3 +1,6 @@
+import TurnChanges from './MessageFileChanges/TurnChanges';
+import { useTurnChanges } from './MessageFileChanges/useTurnChanges';
+import { fileChangePlacements } from './MessageFileChanges/placement';
 /**
  * @license
  * Copyright 2025 AionUi (aionui.com)
@@ -17,7 +20,7 @@ import { CHAT_MESSAGE_JUMP_EVENT, type ChatMessageJumpDetail } from '@/renderer/
 import { collectAiCopyRows, type TurnCopyItem } from '@/renderer/utils/chat/turnCopy';
 import { stripThinkTags } from '@/renderer/utils/chat/thinkTagFilter';
 import { stripSkillSuggest } from '@/renderer/utils/chat/skillSuggestParser';
-import { Image } from '@arco-design/web-react';
+import { Button, Image } from '@arco-design/web-react';
 import { Down } from '@icon-park/react';
 import MessageAcpPermission from '@renderer/pages/conversation/Messages/acp/MessageAcpPermission';
 import MessageQuestion from './MessageQuestion';
@@ -477,6 +480,12 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
   }, [artifacts, list]);
 
   const processedList = useMemo(() => groupProcessTimeline(timeline), [timeline]);
+  const turnIds = useMemo(
+    () => list.flatMap((message) => (!message.hidden && message.backend_turn_id ? [message.backend_turn_id] : [])),
+    [list]
+  );
+  const fileChanges = useTurnChanges(conversationContext?.conversation_id, turnIds);
+  const filePlacements = useMemo(() => fileChangePlacements(processedList, list), [processedList, list]);
 
   const activeProcessId = useMemo(() => {
     if (!isProcessing && runtimeState !== 'waiting_confirmation') return undefined;
@@ -844,8 +853,37 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
             >
               <div className='h-10px' />
               {processedList.map((item, index) => (
-                <React.Fragment key={getProcessedItemAnchorId(item) || index}>{renderItem(index, item)}</React.Fragment>
+                <React.Fragment key={getProcessedItemAnchorId(item) || index}>
+                  {renderItem(index, item)}
+                  {filePlacements.get(index)?.map((turn) => {
+                    const summary = fileChanges.turns[turn];
+                    if (isProcessing && index === processedList.length - 1) return null;
+                    if (!summary)
+                      return fileChanges.unknown.includes(turn) ? (
+                        <div
+                          key={`uncollected-${turn}`}
+                          className={`${rowWidthClass} text-t-secondary px-8px m-t-10px`}
+                          role='status'
+                        >
+                          {t('conversation.fileChanges.uncollected')}
+                        </div>
+                      ) : null;
+                    return (
+                      <div key={`file-changes-${turn}`} className={`${rowWidthClass} min-w-0 px-8px m-t-10px`}>
+                        <TurnChanges summary={summary} />
+                      </div>
+                    );
+                  })}
+                </React.Fragment>
               ))}
+              {fileChanges.error && (
+                <div role='status' className='text-t-secondary p-8px'>
+                  {t('conversation.fileChanges.readFailed')}{' '}
+                  <Button size='mini' type='text' onClick={fileChanges.retry}>
+                    {t('common.retry')}
+                  </Button>
+                </div>
+              )}
               <div className='h-20px' />
             </div>
           </div>

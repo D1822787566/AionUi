@@ -5,12 +5,12 @@
  */
 
 import type { FileChangeItem } from '@/renderer/components/base/FileChangesPanel';
-import ProcessFiles from './components/ProcessTrace/ProcessFiles';
+import ProcessFiles from '../components/ProcessTrace/ProcessFiles';
 import { usePreviewLauncher } from '@/renderer/hooks/file/usePreviewLauncher';
 import { extractContentFromDiff, parseDiff, type FileChangeInfo } from '@/renderer/utils/file/diffUtils';
 import { getFileTypeInfo } from '@/renderer/utils/file/fileType';
 import React, { useCallback, useMemo } from 'react';
-import type { WriteFileResult } from './types';
+import type { WriteFileResult } from '../types';
 
 export { parseDiff, type FileChangeInfo } from '@/renderer/utils/file/diffUtils';
 
