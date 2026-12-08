@@ -982,6 +982,7 @@
     "addSelected": "Add selected",
     "pending": "Pending: {{count}}",
     "alreadyAdded": "Already in conversation",
+    "notInCatalog": "No longer in the capability catalog",
     "revisionConflict": "The configuration changed. Review the refreshed selection and submit again.",
     "empty": "No matching capabilities"
   },

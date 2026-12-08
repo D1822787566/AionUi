@@ -982,6 +982,7 @@
     "addSelected": "加入所選",
     "pending": "待加入：{{count}}",
     "alreadyAdded": "已加入會話",
+    "notInCatalog": "已不在能力目錄中",
     "revisionConflict": "設定已變更，請核對重新整理後的選擇並再次提交。",
     "empty": "沒有符合的能力"
   },

@@ -982,6 +982,7 @@
     "addSelected": "選択項目を追加",
     "pending": "追加待ち：{{count}}",
     "alreadyAdded": "会話に追加済み",
+    "notInCatalog": "能力カタログに存在しません",
     "revisionConflict": "設定が変更されました。更新された選択を確認して再送信してください。",
     "empty": "一致する機能はありません"
   },

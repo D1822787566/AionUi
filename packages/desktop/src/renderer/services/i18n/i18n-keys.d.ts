@@ -499,6 +499,7 @@ export type I18nKey =
   | 'conversation.capabilities.labelChanged'
   | 'conversation.capabilities.manage'
   | 'conversation.capabilities.message'
+  | 'conversation.capabilities.notInCatalog'
   | 'conversation.capabilities.otherCommands'
   | 'conversation.capabilities.pending'
   | 'conversation.capabilities.remove'

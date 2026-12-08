@@ -984,6 +984,7 @@
     "addSelected": "Seçilenleri ekle",
     "pending": "Bekleyen: {{count}}",
     "alreadyAdded": "Sohbete zaten eklendi",
+    "notInCatalog": "Artık yetenek kataloğunda yok",
     "revisionConflict": "Yapılandırma değişti. Yenilenen seçimi inceleyip yeniden gönderin.",
     "empty": "Eşleşen yetenek yok"
   },

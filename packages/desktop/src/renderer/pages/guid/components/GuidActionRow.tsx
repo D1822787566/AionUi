@@ -8,7 +8,7 @@ import { ipcBridge } from '@/common';
 import type { IMcpServer, IProvider, TProviderWithModel } from '@/common/config/storage';
 import AgentModeSelector from '@/renderer/components/agent/AgentModeSelector';
 import { DROPDOWN_SEARCH_THRESHOLD } from '@/renderer/components/agent/runtimeSelectorOptions';
-import AionInlineSearchInput from '@/renderer/components/base/AionInlineSearchInput';
+import CapabilityMenuList from '@/renderer/components/chat/SendBox/Capabilities/CapabilityMenuList';
 import MobileActionSheet from '@/renderer/components/chat/MobileActionSheet';
 import type {
   MobileActionSheetEntry,
@@ -37,39 +37,6 @@ import {
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import styles from '../index.module.css';
-
-/**
- * Shared shell for the skills / MCP submenu popups: an optional pinned search
- * box on top and a single scroll container below (`.dropdown-search-scroll`,
- * see arco-override.css), mirroring RuntimeSelectorModelList's layout so the
- * search box never scrolls away with the list.
- */
-const SubmenuSearchList: React.FC<{
-  showSearch: boolean;
-  query: string;
-  onQueryChange: (value: string) => void;
-  placeholder: string;
-  searchTestId: string;
-  emptyText: string;
-  isEmpty: boolean;
-  children: React.ReactNode;
-}> = ({ showSearch, query, onQueryChange, placeholder, searchTestId, emptyText, isEmpty, children }) => (
-  <>
-    {showSearch ? (
-      <div className='px-6px pt-4px pb-6px' style={{ background: 'var(--color-bg-popup)' }}>
-        <AionInlineSearchInput
-          value={query}
-          onChange={onQueryChange}
-          placeholder={placeholder}
-          data-testid={searchTestId}
-        />
-      </div>
-    ) : null}
-    <div className='dropdown-search-scroll max-h-320px overflow-y-auto'>
-      {isEmpty ? <div className='px-12px py-10px text-12px text-t-tertiary text-center'>{emptyText}</div> : children}
-    </div>
-  </>
-);
 
 type GuidActionRowProps = {
   // File handling
@@ -491,7 +458,7 @@ const GuidActionRow: React.FC<GuidActionRowProps> = ({
           }
           triggerProps={{ popupStyle: { overflowX: 'hidden' } }}
         >
-          <SubmenuSearchList
+          <CapabilityMenuList
             showSearch={showSkillSearch}
             query={skillQuery}
             onQueryChange={setSkillQuery}
@@ -517,7 +484,7 @@ const GuidActionRow: React.FC<GuidActionRowProps> = ({
                 </Checkbox>
               </Menu.Item>
             ))}
-          </SubmenuSearchList>
+          </CapabilityMenuList>
         </Menu.SubMenu>
       )}
       {mcpServers.length > 0 && (
@@ -533,7 +500,7 @@ const GuidActionRow: React.FC<GuidActionRowProps> = ({
           }
           triggerProps={{ popupStyle: { overflowX: 'hidden' } }}
         >
-          <SubmenuSearchList
+          <CapabilityMenuList
             showSearch={showMcpSearch}
             query={mcpQuery}
             onQueryChange={setMcpQuery}
@@ -562,7 +529,7 @@ const GuidActionRow: React.FC<GuidActionRowProps> = ({
                 </Checkbox>
               </Menu.Item>
             ))}
-          </SubmenuSearchList>
+          </CapabilityMenuList>
         </Menu.SubMenu>
       )}
     </Menu>

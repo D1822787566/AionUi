@@ -5,14 +5,13 @@
  */
 
 import type { IConversationMcpStatus } from '@/common/config/storage';
-import { Button, Message, Trigger } from '@arco-design/web-react';
-import { FolderOpen, Lightning, Paperclip, Plus, Right, Shield } from '@icon-park/react';
+import { Button, Dropdown, Menu, Message } from '@arco-design/web-react';
+import { Lightning, Plus, Shield, UploadOne } from '@icon-park/react';
 import { useConversationContextSafe } from '@/renderer/hooks/context/ConversationContext';
 import { iconColors } from '@/renderer/styles/colors';
 import { isElectronDesktop } from '@/renderer/utils/platform';
 import { FileService } from '@/renderer/services/FileService';
 import type { FileMetadata } from '@/renderer/services/FileService';
-import { emitter } from '@/renderer/utils/emitter';
 import React, { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -28,31 +27,6 @@ interface FileAttachButtonProps {
   loadedMcpStatuses?: IConversationMcpStatus[];
 }
 
-const MenuItem: React.FC<{
-  icon: React.ReactNode;
-  label: React.ReactNode;
-  description?: React.ReactNode;
-  suffix?: React.ReactNode;
-  onClick?: () => void;
-  className?: string;
-  title?: string;
-}> = ({ icon, label, description, suffix, onClick, className = '', title }) => (
-  <div
-    className={`flex items-center gap-10px px-12px py-9px rounded-8px cursor-pointer hover:bg-fill-2 transition-colors text-14px text-t-primary select-none ${className}`}
-    onClick={onClick}
-    title={title}
-  >
-    <span className='flex-shrink-0 inline-flex items-center justify-center text-t-tertiary w-18px leading-none'>
-      {icon}
-    </span>
-    <span className='min-w-0 flex-1'>
-      <span className='block leading-none'>{label}</span>
-      {description ? <span className='mt-4px block text-12px leading-16px text-t-secondary'>{description}</span> : null}
-    </span>
-    {suffix}
-  </div>
-);
-
 const FileAttachButton: React.FC<FileAttachButtonProps> = ({
   openFileSelector,
   onLocalFilesAdded,
@@ -65,12 +39,10 @@ const FileAttachButton: React.FC<FileAttachButtonProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [open, setOpen] = useState(false);
-  const [submenu, setSubmenu] = useState<'skill' | 'mcp' | null>(null);
   const directory = useCapabilityDirectory(conversationContext?.conversation_id);
 
   const handleOpenMcpSettings = useCallback(() => {
     setOpen(false);
-    setSubmenu(null);
     void navigate('/settings/tools');
   }, [navigate]);
 
@@ -95,117 +67,84 @@ const FileAttachButton: React.FC<FileAttachButtonProps> = ({
   const isDesktop = isElectronDesktop();
   const plusIcon = <Plus theme='outline' size='14' strokeWidth={2} fill={iconColors.primary} />;
 
-  const cardStyle: React.CSSProperties = {
-    backgroundColor: 'var(--color-bg-2, #fff)',
-    borderRadius: 12,
-    boxShadow: '0 4px 24px rgba(0,0,0,0.13)',
-    border: '1px solid var(--color-border-1, #e5e6eb)',
-    padding: '6px 0',
-    minWidth: 220,
-    zIndex: 1050,
-  };
-
-  const closeMenu = () => {
-    setSubmenu(null);
-    setOpen(false);
-  };
+  const closeMenu = () => setOpen(false);
   const menu = (
-    <div style={cardStyle} onClick={(event) => event.stopPropagation()}>
-      {(['skill', 'mcp'] as const).map((kind) => (
-        <Trigger
-          key={kind}
-          trigger='click'
-          position='right'
-          popupVisible={submenu === kind}
-          onVisibleChange={(visible) => setSubmenu(visible ? kind : null)}
-          popup={() => (
-            <div style={cardStyle}>
-              <CapabilityPicker
-                inline
-                scope={kind}
-                conversationId={conversationContext?.conversation_id}
-                capabilities={
-                  isTeamConversation && directory.capabilities
-                    ? { ...directory.capabilities, supports_session_update: false, supports_turn_selection: false }
-                    : directory.capabilities
-                }
-                commands={directory.commands}
-                error={directory.error}
-                loading={directory.loading}
-                busy={busy}
-                onClose={closeMenu}
-                onSaved={(value) => void directory.saved(value)}
-                onSelect={() => undefined}
-                onRetry={() => void directory.refresh()}
-                onRefresh={directory.refreshState}
-              />
-            </div>
-          )}
-        >
-          <Button
-            type='text'
-            long
-            className='text-left!'
-            aria-expanded={submenu === kind}
-            icon={kind === 'skill' ? <Lightning size={15} /> : <Shield size={15} />}
-          >
-            {kind === 'skill' ? 'Skill' : 'MCP'} <Right size={12} />
-          </Button>
-        </Trigger>
-      ))}
-      <Button
-        type='text'
-        long
-        className='text-left!'
-        onClick={() => {
+    <Menu
+      className='min-w-200px'
+      onClickMenuItem={(key) => {
+        if (key === 'file') {
           closeMenu();
-          if (conversationContext?.conversation_id)
-            emitter.emit('sendbox.capabilities.open', 'session', conversationContext.conversation_id);
-        }}
-      >
-        {t('conversation.capabilities.manage')}
-      </Button>
-      <Button type='text' long className='text-left!' onClick={handleOpenMcpSettings}>
-        {t('conversation.mcp.openSettings')}
-      </Button>
-      {/* 文件操作最常用，在最下（离 + 最近） */}
-      <div className='px-6px'>
-        {!isDesktop && (
-          <MenuItem
-            icon={<FolderOpen theme='outline' size={15} strokeWidth={2.5} />}
-            label={t('common.fileAttach.myDevice', { defaultValue: 'Upload from device' })}
-            onClick={() => {
-              fileInputRef.current?.click();
-              setOpen(false);
-            }}
-          />
-        )}
-        <MenuItem
-          icon={<Paperclip theme='outline' size={15} strokeWidth={2.5} />}
-          label={t('common.fileAttach.addFiles', { defaultValue: 'Add files' })}
-          onClick={() => {
-            openFileSelector();
-            setOpen(false);
-          }}
-        />
-      </div>
-    </div>
+          openFileSelector();
+        } else if (key === 'device') {
+          closeMenu();
+          fileInputRef.current?.click();
+        } else if (key === 'mcp-settings') handleOpenMcpSettings();
+      }}
+    >
+      <Menu.Item key='file'>
+        <div className='flex items-center gap-8px'>
+          <UploadOne theme='outline' size='16' fill={iconColors.secondary} style={{ lineHeight: 0 }} />
+          <span>{t('common.fileAttach.addFiles')}</span>
+        </div>
+      </Menu.Item>
+      {!isDesktop && (
+        <Menu.Item key='device'>
+          <div className='flex items-center gap-8px'>
+            <UploadOne theme='outline' size='16' fill={iconColors.secondary} style={{ lineHeight: 0 }} />
+            <span>{t('common.fileAttach.myDevice')}</span>
+          </div>
+        </Menu.Item>
+      )}
+      {(['skill', 'mcp'] as const).map((kind) => {
+        const count =
+          kind === 'skill' ? directory.capabilities?.skill_ids.length : directory.capabilities?.mcp_ids.length;
+        const total = directory.commands.filter((command) => command.capability?.kind === kind).length;
+        return (
+          <Menu.SubMenu
+            key={kind}
+            title={
+              <div className='flex items-center gap-8px'>
+                {kind === 'skill' ? (
+                  <Lightning theme='filled' size='16' fill={iconColors.primary} />
+                ) : (
+                  <Shield theme='outline' size='16' fill={iconColors.primary} />
+                )}
+                <span>
+                  {t(kind === 'skill' ? 'settings.capabilitiesTab.skills' : 'mcp.label')} ({count ?? 0}/{total})
+                </span>
+              </div>
+            }
+            triggerProps={{ popupStyle: { overflowX: 'hidden' } }}
+          >
+            <CapabilityPicker
+              inline
+              scope={kind}
+              conversationId={conversationContext?.conversation_id}
+              capabilities={
+                isTeamConversation && directory.capabilities
+                  ? { ...directory.capabilities, supports_session_update: false, supports_turn_selection: false }
+                  : directory.capabilities
+              }
+              commands={directory.commands}
+              error={directory.error}
+              loading={directory.loading}
+              busy={busy}
+              onClose={closeMenu}
+              onSaved={(value) => void directory.saved(value)}
+              onSelect={() => undefined}
+              onRetry={() => void directory.refresh()}
+              onRefresh={directory.refreshState}
+            />
+            {kind === 'mcp' && <Menu.Item key='mcp-settings'>{t('conversation.mcp.openSettings')}</Menu.Item>}
+          </Menu.SubMenu>
+        );
+      })}
+    </Menu>
   );
 
   return (
     <>
-      <Trigger
-        popup={() => menu}
-        trigger='click'
-        position='tl'
-        popupVisible={open}
-        onVisibleChange={(visible) => {
-          setOpen(visible);
-          if (!visible) setSubmenu(null);
-        }}
-        clickToClose
-        popupAlign={{ bottom: 8 }}
-      >
+      <Dropdown droplist={menu} trigger='click' popupVisible={open} onVisibleChange={setOpen}>
         <Button
           type='secondary'
           shape='circle'
@@ -214,7 +153,7 @@ const FileAttachButton: React.FC<FileAttachButtonProps> = ({
           disabled={uploading}
           data-testid='aionrs-attach-folder-btn'
         />
-      </Trigger>
+      </Dropdown>
       <input
         ref={fileInputRef}
         type='file'

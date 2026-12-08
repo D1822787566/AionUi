@@ -983,6 +983,7 @@
     "addSelected": "Auswahl hinzufügen",
     "pending": "Ausstehend: {{count}}",
     "alreadyAdded": "Bereits im Gespräch",
+    "notInCatalog": "Nicht mehr im Funktionskatalog vorhanden",
     "revisionConflict": "Die Konfiguration wurde geändert. Prüfen Sie die aktualisierte Auswahl und senden Sie sie erneut.",
     "empty": "Keine passenden Funktionen"
   },

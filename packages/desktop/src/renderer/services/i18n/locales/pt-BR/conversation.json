@@ -988,6 +988,7 @@
     "addSelected": "Adicionar selecionados",
     "pending": "Pendentes: {{count}}",
     "alreadyAdded": "Já adicionado à conversa",
+    "notInCatalog": "Não está mais no catálogo de capacidades",
     "revisionConflict": "A configuração mudou. Confira a seleção atualizada e envie novamente.",
     "empty": "Nenhum recurso correspondente"
   },

@@ -983,6 +983,7 @@
     "addSelected": "Añadir selección",
     "pending": "Pendientes: {{count}}",
     "alreadyAdded": "Ya está en la conversación",
+    "notInCatalog": "Ya no está en el catálogo de capacidades",
     "revisionConflict": "La configuración ha cambiado. Revise la selección actualizada y vuelva a enviarla.",
     "empty": "No hay capacidades coincidentes"
   },

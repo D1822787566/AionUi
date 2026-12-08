@@ -1,9 +1,11 @@
 import { ipcBridge } from '@/common';
 import type { ConversationCapabilities } from '@/common/adapter/ipcBridge';
 import type { SlashCommandItem } from '@/common/chat/slash/types';
-import { Alert, Button, Checkbox, Input, Modal, Spin } from '@arco-design/web-react';
+import { Alert, Button, Checkbox, Input, Menu, Modal, Spin } from '@arco-design/web-react';
 import { Lightning, Shield } from '@icon-park/react';
 import styles from './Capabilities/capabilities.module.css';
+import CapabilityMenuList from './Capabilities/CapabilityMenuList';
+import { DROPDOWN_SEARCH_THRESHOLD } from '@/renderer/components/agent/runtimeSelectorOptions';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -70,31 +72,20 @@ export default function CapabilityPicker({
     else setSelected((keys) => keys.filter((key) => !savedKeys.includes(key)));
   }, [scope, conversationId, capabilities]);
 
-  const save = async () => {
-    if (
-      !conversationId ||
-      !capabilities ||
-      !supported ||
-      busy ||
-      error ||
-      loading ||
-      submitting.current ||
-      (append && !pending.length)
-    )
-      return;
+  const persist = async (nextKeys: string[], closeAfterSave: boolean) => {
+    if (!conversationId || !capabilities || !supported || busy || error || loading || submitting.current) return;
     submitting.current = true;
     setFailure(undefined);
-    const keys = append ? [...new Set([...savedKeys, ...pending])] : selected;
     setSaving(true);
     try {
       const result = await ipcBridge.conversation.updateCapabilities.invoke({
         conversation_id: conversationId,
         expected_revision: capabilities.revision,
-        skill_ids: keys.filter((key) => key.startsWith('skill:')).map((key) => key.slice(6)),
-        mcp_ids: keys.filter((key) => key.startsWith('mcp:')).map((key) => key.slice(4)),
+        skill_ids: nextKeys.filter((key) => key.startsWith('skill:')).map((key) => key.slice(6)),
+        mcp_ids: nextKeys.filter((key) => key.startsWith('mcp:')).map((key) => key.slice(4)),
       });
       onSaved(result);
-      onClose();
+      if (closeAfterSave) onClose();
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : t('conversation.capabilities.saveFailed');
       if (reason.includes('CAPABILITY_REVISION_CONFLICT') && onRefresh) {
@@ -115,6 +106,18 @@ export default function CapabilityPicker({
     }
   };
 
+  const save = async () => {
+    if (append && !pending.length) return;
+    await persist(append ? [...new Set([...savedKeys, ...pending])] : selected, true);
+  };
+  const remove = (key: string) => {
+    if (savedKeys.includes(key))
+      void persist(
+        savedKeys.filter((saved) => saved !== key),
+        false
+      );
+  };
+  const blocked = !supported || busy || Boolean(error) || loading || saving;
   const footer = session ? (
     <div className='flex items-center justify-end gap-8px mt-8px'>
       {append && (
@@ -135,6 +138,126 @@ export default function CapabilityPicker({
       </Button>
     </div>
   ) : null;
+  if (inline && append) {
+    const choices = commands.filter((item) => item.capability?.kind === scope);
+    const missing = unavailable.filter((key) => key.startsWith(`${scope}:`));
+    const rows = [
+      ...choices.map((item) => ({
+        key: `${scope}:${item.capability!.key}`,
+        name: item.name,
+        description: item.description,
+      })),
+      ...missing.map((key) => ({
+        key,
+        name: key.slice(key.indexOf(':') + 1),
+        description: t('conversation.capabilities.notInCatalog'),
+      })),
+    ].filter((item) =>
+      `${item.name} ${item.description ?? ''}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())
+    );
+    return (
+      <div className='min-w-240px max-w-[calc(100vw-48px)]' onClick={(event) => event.stopPropagation()}>
+        {failure && <Alert type='error' content={failure} className='mb-8px' />}
+        {error ? (
+          <Alert
+            type='error'
+            content={
+              <>
+                {t('conversation.capabilities.directoryFailed')} <Button onClick={onRetry}>{t('common.retry')}</Button>
+              </>
+            }
+          />
+        ) : !capabilities || loading ? (
+          <Spin />
+        ) : (
+          <>
+            {!supported && (
+              <Alert
+                type='warning'
+                content={capabilities.unsupported_reason || t('conversation.capabilities.unsupported')}
+              />
+            )}
+            {busy && <Alert type='info' content={t('conversation.capabilities.busy')} />}
+            {!choices.length && missing.length > 0 && (
+              <div className='px-12px py-10px text-12px text-t-secondary'>{t('conversation.capabilities.empty')}</div>
+            )}
+            <CapabilityMenuList
+              showSearch={choices.length + missing.length > DROPDOWN_SEARCH_THRESHOLD}
+              query={query}
+              onQueryChange={setQuery}
+              placeholder={t(scope === 'skill' ? 'settings.skillsHub.searchPlaceholder' : 'mcp.searchServers')}
+              searchTestId={`conversation-${scope}-search`}
+              emptyText={t('conversation.capabilities.empty')}
+              isEmpty={!rows.length}
+            >
+              {rows.map((item) => {
+                const saved = savedKeys.includes(item.key);
+                const toggle = () => {
+                  if (!blocked && !saved)
+                    setSelected((prev) =>
+                      prev.includes(item.key) ? prev.filter((key) => key !== item.key) : [...prev, item.key]
+                    );
+                };
+                return (
+                  <Menu.Item
+                    key={item.key}
+                    className='h-auto! py-6px! leading-normal!'
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      toggle();
+                    }}
+                  >
+                    <div className={`flex items-center gap-8px ${styles.pickerRow}`}>
+                      <Checkbox
+                        checked={saved || selected.includes(item.key)}
+                        disabled={blocked || saved}
+                        onClick={(event) => event.stopPropagation()}
+                        onChange={toggle}
+                      >
+                        <span className='text-13px' title={item.name}>
+                          {item.name}
+                        </span>
+                      </Checkbox>
+                      {saved && (
+                        <>
+                          <span className='text-12px text-t-secondary flex-1'>
+                            {t('conversation.capabilities.alreadyAdded')}
+                          </span>
+                          <Button
+                            type='text'
+                            size='mini'
+                            disabled={blocked}
+                            aria-label={`${t('common.remove')} ${item.name}`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              remove(item.key);
+                            }}
+                          >
+                            {t('common.remove')}
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                    {item.description && <div className='text-12px text-t-secondary mt-4px'>{item.description}</div>}
+                    {scope === 'mcp' &&
+                      capabilities.mcp_statuses
+                        .filter((status) => `mcp:${status.id}` === item.key && status.status !== 'loaded')
+                        .map((status) => (
+                          <div key={status.id} className='text-12px text-t-secondary'>
+                            {t(`conversation.mcp.status.${status.status}`)}
+                            {status.reason ? ` · ${status.reason}` : ''}
+                          </div>
+                        ))}
+                  </Menu.Item>
+                );
+              })}
+            </CapabilityMenuList>
+          </>
+        )}
+        <div className='px-8px pb-6px'>{footer}</div>
+      </div>
+    );
+  }
   const body = (
     <>
       {failure && <Alert type='error' content={failure} className='mb-8px' />}

@@ -982,6 +982,7 @@
     "addSelected": "添加所选",
     "pending": "待添加：{{count}}",
     "alreadyAdded": "已加入会话",
+    "notInCatalog": "已不在能力目录中",
     "revisionConflict": "配置已变更，请核对刷新后的选择并再次提交。",
     "empty": "没有匹配的能力"
   },

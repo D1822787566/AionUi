@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConversationCapabilities } from '@/common/adapter/ipcBridge';
 import type { SlashCommandItem } from '@/common/chat/slash/types';
 import CapabilityPicker from '@/renderer/components/chat/SendBox/CapabilityPicker';
+import { Menu } from '@arco-design/web-react';
 
 const { update } = vi.hoisted(() => ({ update: vi.fn() }));
 vi.mock('@/common', () => ({ ipcBridge: { conversation: { updateCapabilities: { invoke: update } } } }));
@@ -35,7 +36,12 @@ const setup = (extra: Partial<React.ComponentProps<typeof CapabilityPicker>> = {
     onSelect: vi.fn(),
     ...extra,
   };
-  return { ...render(<CapabilityPicker {...props} />), props };
+  return {
+    ...render(<CapabilityPicker {...props} />, {
+      wrapper: ({ children }) => <Menu>{children}</Menu>,
+    }),
+    props,
+  };
 };
 const checkbox = (name: string) => screen.getByRole('checkbox', { name });
 const add = () => screen.getByRole('button', { name: 'conversation.capabilities.addSelected' });
@@ -141,5 +147,91 @@ describe('capability append and management', () => {
     rerender(<CapabilityPicker {...props} error={undefined} commands={[]} />);
     expect(screen.getByText('conversation.capabilities.empty')).toBeInTheDocument();
     expect(screen.queryByText('conversation.capabilities.directoryFailed')).not.toBeInTheDocument();
+  });
+  it('removes only the saved Skill and retains pending additions without closing the menu', async () => {
+    update.mockResolvedValue({ ...state, revision: 8, skill_ids: ['missing'] });
+    const { props } = setup();
+    fireEvent.click(checkbox('new'));
+    fireEvent.click(screen.getByRole('button', { name: 'common.remove existing' }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith({
+        conversation_id: 'conversation',
+        expected_revision: 7,
+        skill_ids: ['missing'],
+        mcp_ids: ['old-mcp'],
+      })
+    );
+    expect(checkbox('new')).toBeChecked();
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+  it('removes an MCP without changing the saved Skill set', async () => {
+    setup({
+      scope: 'mcp',
+      commands: [{ name: 'old-server', kind: 'template', source: 'mcp', capability: { kind: 'mcp', key: 'old-mcp' } }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'common.remove old-server' }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(expect.objectContaining({ skill_ids: ['existing', 'missing'], mcp_ids: [] }))
+    );
+  });
+  it('can remove a saved identity that has disappeared from the catalog', async () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'common.remove missing' }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(expect.objectContaining({ skill_ids: ['existing'], mcp_ids: ['old-mcp'] }))
+    );
+  });
+  it('keeps saved and pending selections when removal fails', async () => {
+    update.mockRejectedValue(new Error('REMOVE_FAILED'));
+    const { props } = setup();
+    fireEvent.click(checkbox('new'));
+    fireEvent.click(screen.getByRole('button', { name: 'common.remove existing' }));
+    await screen.findByText('REMOVE_FAILED');
+    expect(checkbox('existing')).toBeChecked();
+    expect(checkbox('new')).toBeChecked();
+    expect(props.onSaved).not.toHaveBeenCalled();
+  });
+  it.each([{ busy: true }, { capabilities: { ...state, supports_session_update: false } }])(
+    'blocks removal when configuration is not writable: %j',
+    (extra) => {
+      setup(extra);
+      expect(screen.getByRole('button', { name: 'common.remove existing' })).toBeDisabled();
+    }
+  );
+  it('refreshes a removal revision conflict without a silent retry', async () => {
+    update.mockRejectedValue(new Error('CAPABILITY_REVISION_CONFLICT'));
+    const refresh = vi.fn().mockResolvedValue({ ...state, revision: 9 });
+    setup({ onRefresh: refresh });
+    fireEvent.click(screen.getByRole('button', { name: 'common.remove existing' }));
+    await screen.findByText('conversation.capabilities.revisionConflict');
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(update).toHaveBeenCalledOnce();
+  });
+  it('keeps the removal list usable after the server returns a new saved set', async () => {
+    const next = { ...state, revision: 8, skill_ids: ['missing'] };
+    update.mockResolvedValue(next);
+    const { props, rerender } = setup();
+    fireEvent.click(checkbox('new'));
+    fireEvent.click(screen.getByRole('button', { name: 'common.remove existing' }));
+    await waitFor(() => expect(props.onSaved).toHaveBeenCalledWith(next));
+    rerender(<CapabilityPicker {...props} capabilities={next} />);
+    expect(checkbox('new')).toBeChecked();
+    expect(checkbox('existing')).not.toBeDisabled();
+  });
+  it('blocks duplicate removal and addition while a removal is being saved', async () => {
+    let finish!: (value: ConversationCapabilities) => void;
+    update.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+    );
+    setup();
+    const remove = screen.getByRole('button', { name: 'common.remove existing' });
+    fireEvent.click(remove);
+    fireEvent.click(remove);
+    expect(update).toHaveBeenCalledOnce();
+    expect(checkbox('new')).toBeDisabled();
+    await act(async () => finish(state));
   });
 });

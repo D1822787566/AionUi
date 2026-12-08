@@ -982,6 +982,7 @@
     "addSelected": "선택 항목 추가",
     "pending": "추가 대기: {{count}}",
     "alreadyAdded": "대화에 이미 추가됨",
+    "notInCatalog": "기능 목록에 더 이상 없습니다",
     "revisionConflict": "설정이 변경되었습니다. 새로고침된 선택을 확인하고 다시 제출하세요.",
     "empty": "일치하는 기능 없음"
   },

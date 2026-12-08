@@ -982,6 +982,7 @@
     "addSelected": "Ajouter la sélection",
     "pending": "En attente : {{count}}",
     "alreadyAdded": "Déjà dans la conversation",
+    "notInCatalog": "Ne figure plus dans le catalogue des capacités",
     "revisionConflict": "La configuration a changé. Vérifiez la sélection actualisée puis renvoyez-la.",
     "empty": "Aucune capacité correspondante"
   },
