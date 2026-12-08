@@ -2208,6 +2208,7 @@ export interface ICreateConversationParams {
     };
   };
   extra: {
+    interactive_answers?: boolean;
     workspace?: string;
     custom_workspace?: boolean;
     default_files?: string[];

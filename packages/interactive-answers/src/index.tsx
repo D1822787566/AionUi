@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@arco-design/web-react/dist/css/arco.css';
 import './style.css';
@@ -7,6 +7,7 @@ import { GenuiActionContext } from './vendor/action-context.ts';
 import type { GenuiSpec } from './vendor/spec.ts';
 import type { BlockInteractionState } from './vendor/state/interaction-store.ts';
 import { initialInteractionState } from './initialState';
+import { isResizeObserverNotification, observeFrameHeight } from './runtime';
 
 declare global {
   interface Window {
@@ -34,10 +35,18 @@ window.addEventListener('message', (event) => {
   if (typeof dark === 'boolean') document.body.setAttribute('arco-theme', dark ? 'dark' : 'light');
   if (typeof font === 'number' && font >= 12 && font <= 24) document.body.style.fontSize = `${font}px`;
 });
-window.addEventListener('error', () => post('error', boot.labels.error));
-window.addEventListener('unhandledrejection', () => post('error', boot.labels.error));
+window.addEventListener('error', (event) => {
+  if (isResizeObserverNotification(event.message)) return;
+  post('error', { code: 'runtime' });
+});
+window.addEventListener('unhandledrejection', () => post('error', { code: 'unhandled-rejection' }));
 function App() {
   const state = useRef<BlockInteractionState>(initialState);
+  useLayoutEffect(() => {
+    const stop = observeFrameHeight((height) => post('height', height));
+    post('ready', null);
+    return stop;
+  }, []);
   return (
     <GenuiActionContext.Provider
       value={(action) => {
@@ -63,12 +72,11 @@ function App() {
   );
 }
 try {
-  createRoot(document.getElementById('root')!).render(<App />);
-  const resize = () => post('height', Math.ceil(document.documentElement.scrollHeight));
-  new ResizeObserver(resize).observe(document.body);
-  post('ready', null);
+  createRoot(document.getElementById('root')!, { onUncaughtError: () => post('error', { code: 'render' }) }).render(
+    <App />
+  );
 } catch {
-  post('error', boot.labels.error);
+  post('error', { code: 'startup' });
 }
 // User gestures cannot turn package text into navigation or external form requests.
 document.addEventListener(

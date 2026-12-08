@@ -20,6 +20,7 @@ import { extensions, type IExtensionInfo } from '@/common/adapter/ipcBridge';
 import { interactiveApi } from '@/common/chat/interactive/api';
 import { INTERACTIVE_AVAILABILITY_KEY, type LocalPackage } from '@/common/chat/interactive/types';
 import { useExtensionSettingsTabs } from '@/renderer/hooks/system/useExtensionSettingsTabs';
+import styles from './PluginManagement.module.css';
 import SettingsPageWrapper from '../components/SettingsPageWrapper';
 
 export default function PluginManagement({ embedded = false }: { embedded?: boolean }) {
@@ -93,6 +94,7 @@ export default function PluginManagement({ embedded = false }: { embedded?: bool
         return;
       }
       Modal.confirm({
+        className: styles.dialog,
         title: t('settings.plugins.installTitle'),
         content: t('settings.plugins.replaceConfirm'),
         onOk: () => run('install', () => interactiveApi.install.invoke({ archive, replace: true })),
@@ -101,7 +103,7 @@ export default function PluginManagement({ embedded = false }: { embedded?: bool
     reader.readAsDataURL(file);
   };
   const content = (
-    <div className='flex flex-col gap-16px'>
+    <div className={`${styles.root} flex flex-col gap-16px`}>
       <div className='flex items-start justify-between gap-12px'>
         <div>
           <Typography.Title heading={5}>{t('settings.plugins.title')}</Typography.Title>
@@ -133,6 +135,7 @@ export default function PluginManagement({ embedded = false }: { embedded?: bool
               return (
                 <Card
                   key={plugin.name}
+                  className={styles.card}
                   title={plugin.display_name || plugin.name}
                   extra={
                     <Switch
@@ -175,6 +178,7 @@ export default function PluginManagement({ embedded = false }: { embedded?: bool
                         setting
                           ? navigate(`/settings/ext/${encodeURIComponent(setting.id)}`)
                           : Modal.info({
+                              className: styles.dialog,
                               title: plugin.display_name || plugin.name,
                               content: (
                                 <div>
@@ -196,6 +200,7 @@ export default function PluginManagement({ embedded = false }: { embedded?: bool
                         disabled={busy !== null}
                         onClick={() =>
                           Modal.confirm({
+                            className: styles.dialog,
                             title: t('settings.plugins.uninstall'),
                             content: t('settings.plugins.uninstallConfirm'),
                             onOk: () => run(plugin.name, () => interactiveApi.uninstall.invoke({ name: plugin.name })),

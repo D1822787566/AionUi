@@ -1,0 +1,17 @@
+.card {
+  border-radius: 16px;
+  overflow: hidden;
+}
+.root :global(.arco-btn) {
+  border-radius: 8px;
+}
+.root :global(.arco-tag),
+.root :global(.arco-alert) {
+  border-radius: 8px;
+}
+.dialog {
+  border-radius: 16px;
+}
+.dialog :global(.arco-btn) {
+  border-radius: 8px;
+}

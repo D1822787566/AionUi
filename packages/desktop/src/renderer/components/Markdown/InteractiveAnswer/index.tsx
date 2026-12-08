@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Collapse, Typography } from '@arco-design/web-react';
 import { useTranslation } from 'react-i18next';
 import { interactiveApi } from '@/common/chat/interactive/api';
@@ -20,7 +20,8 @@ export default function InteractiveAnswer({ conversation, message, line, raw, se
   const { t } = useTranslation();
   const { runtime, available, runtimeKey } = useInteractiveRuntime();
   const identity = useMemo(() => ({ conversation, message, line }), [conversation, message, line]);
-  const loadKey = JSON.stringify([identity, raw, settled, runtimeKey, !!runtime]);
+  const [attempt, setAttempt] = useState(0);
+  const loadKey = JSON.stringify([identity, raw, settled, runtimeKey, !!runtime, attempt]);
   const [record, setRecord] = useState<{ key: string; data: BlockResponse }>();
   const [loadError, setLoadError] = useState(false);
   const block = record?.key === loadKey ? record.data : undefined;
@@ -44,7 +45,8 @@ export default function InteractiveAnswer({ conversation, message, line, raw, se
   const [error, setError] = useState<'' | 'failed' | 'unsaved' | 'actionFailed'>('');
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
-  const [token] = useState(() => crypto.randomUUID());
+  const [diagnostic, setDiagnostic] = useState('');
+  const [token, setToken] = useState(() => crypto.randomUUID());
   const pending = useRef(false);
   const state = useRef<InteractionState>({});
   const saves = useRef(Promise.resolve());
@@ -56,16 +58,19 @@ export default function InteractiveAnswer({ conversation, message, line, raw, se
       runtime && block?.spec && !block.error ? buildFrameDocument(runtime, block, token, labels.current) : undefined,
     [runtimeKey, !!runtime, block?.fingerprint, block?.interactive, block?.error, token]
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     let disposed = false;
+    let committed = false;
     state.current = block?.state ?? {};
     lastState.current = '';
     setError('');
+    setDiagnostic('');
     setReady(false);
     const onMessage = (event: MessageEvent) => {
       if (!validFrameMessage(event, frame.current?.contentWindow ?? null, token)) return;
       const { type, payload } = event.data;
       if (type === 'ready') {
+        committed = true;
         setReady(true);
         return;
       }
@@ -74,6 +79,12 @@ export default function InteractiveAnswer({ conversation, message, line, raw, se
         return;
       }
       if (type === 'error') {
+        const code = payload && typeof payload === 'object' && 'code' in payload ? payload.code : '';
+        setDiagnostic(
+          typeof code === 'string' && ['startup', 'render', 'runtime', 'unhandled-rejection'].includes(code)
+            ? code
+            : 'runtime'
+        );
         setError('failed');
         return;
       }
@@ -135,13 +146,14 @@ export default function InteractiveAnswer({ conversation, message, line, raw, se
     const theme = new MutationObserver(syncTheme);
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style'] });
     window.addEventListener('message', onMessage);
-    const timeout = window.setTimeout(() => {
-      if (!disposed)
-        setReady((current) => {
-          if (!current) setError('failed');
-          return current;
-        });
-    }, 10000);
+    const timeout = doc
+      ? window.setTimeout(() => {
+          if (!disposed && !committed) {
+            setDiagnostic('timeout');
+            setError('failed');
+          }
+        }, 10000)
+      : undefined;
     return () => {
       disposed = true;
       theme.disconnect();
@@ -168,10 +180,25 @@ export default function InteractiveAnswer({ conversation, message, line, raw, se
         <div className='whitespace-pre-wrap text-13px mb-8px'>{summary.join('\n')}</div>
       )}
       {error && <Alert type='error' content={t(`messages.interactive.${error}`)} />}
+      {error === 'failed' && (
+        <div className={appearance.recovery}>
+          <Typography.Text type='secondary'>{`OIA_${diagnostic.toUpperCase().replaceAll('-', '_')}`}</Typography.Text>
+          <Button
+            size='small'
+            onClick={() => {
+              setToken(crypto.randomUUID());
+              setAttempt((value) => value + 1);
+            }}
+          >
+            {t('common.retry')}
+          </Button>
+        </div>
+      )}
       {block?.error && <Alert type='warning' title={t('messages.interactive.readOnly')} content={block.error} />}
       {doc && error !== 'failed' ? (
         <>
           <iframe
+            key={token}
             ref={frame}
             title={t('conversation.interactive.title')}
             name={`aionui-plugin-${token}`}

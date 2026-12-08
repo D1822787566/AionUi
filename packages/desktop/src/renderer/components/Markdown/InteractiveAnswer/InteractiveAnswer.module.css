@@ -10,3 +10,10 @@
   stroke-linejoin: miter;
   vertical-align: -2px;
 }
+
+.recovery {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}

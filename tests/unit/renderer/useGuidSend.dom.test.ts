@@ -75,6 +75,47 @@ const createDeps = (): GuidSendDeps => ({
 });
 
 describe('useGuidSend', () => {
+  it.each([true, false, undefined])(
+    'saves draft interactive selection %s in create before the first-message navigation',
+    async (selection) => {
+      const deps = createDeps();
+      deps.selectedAssistantBackend = 'aionrs';
+      deps.current_model = { id: 'p1', use_model: 'fixture-model' } as never;
+      deps.interactiveAnswers = selection;
+      const { result } = renderHook(() => useGuidSend(deps));
+      await act(async () => {
+        await result.current.handleSend();
+      });
+      expect(createConversationInvokeMock.mock.calls[0][0].extra.interactive_answers).toBe(selection ?? false);
+      expect(deps.navigate).toHaveBeenCalledWith('/conversation/conv-1');
+    }
+  );
+
+  it('keeps the draft selection on create failure and retries without a separate mode write', async () => {
+    const deps = createDeps();
+    deps.selectedAssistantBackend = 'aionrs';
+    deps.current_model = { id: 'p1', use_model: 'fixture-model' } as never;
+    deps.interactiveAnswers = true;
+    createConversationInvokeMock.mockRejectedValueOnce(new Error('temporary failure'));
+    const { result } = renderHook(() => useGuidSend(deps));
+    await expect(result.current.handleSend()).rejects.toThrow('temporary failure');
+    await act(async () => {
+      await result.current.handleSend();
+    });
+    expect(createConversationInvokeMock.mock.calls.map(([p]) => p.extra.interactive_answers)).toEqual([true, true]);
+    expect(deps.navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not enable interactive answers for an unsupported backend', async () => {
+    const deps = createDeps();
+    deps.interactiveAnswers = true;
+    const { result } = renderHook(() => useGuidSend(deps));
+    await act(async () => {
+      await result.current.handleSend();
+    });
+    expect(createConversationInvokeMock.mock.calls[0][0].extra.interactive_answers).toBeUndefined();
+  });
+
   it('passes first-message temporary references separately from the persistent conversation skills', async () => {
     const deps = createDeps();
     deps.input = '[Skill · report ×] use it';

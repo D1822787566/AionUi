@@ -126,6 +126,11 @@ const {
   navigateMock: vi.fn(),
 }));
 
+const interactiveFixture = vi.hoisted(() => ({ available: true }));
+vi.mock('@/renderer/components/Markdown/InteractiveAnswer/useInteractiveRuntime', () => ({
+  useInteractiveRuntime: () => ({ available: interactiveFixture.available }),
+}));
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { defaultValue?: string; [key: string]: unknown }) => options?.defaultValue || key,
@@ -199,7 +204,7 @@ vi.mock('@/renderer/pages/guid/components/AssistantSelectionArea', () => ({
 vi.mock('@/renderer/pages/guid/components/GuidActionRow', () => ({
   default: (props: Record<string, unknown>) => {
     capturedGuidActionRowProps.push(props);
-    return <div data-testid='guid-action-row' />;
+    return <div data-testid='guid-action-row'>{props.interactiveModeNode as React.ReactNode}</div>;
   },
 }));
 
@@ -309,6 +314,7 @@ const guidInputCardProps = {
 
 describe('GuidPage', () => {
   beforeEach(() => {
+    interactiveFixture.available = true;
     locationMock.state = null;
     locationMock.key = 'guid-location';
     navigateMock.mockReset();
@@ -353,6 +359,30 @@ describe('GuidPage', () => {
         deletable: false,
       },
     ];
+  });
+
+  it('offers a default-off switch before first send and resets it for another new conversation', () => {
+    const { rerender } = render(<GuidPage />);
+    const toggle = screen.getByRole('switch', { name: 'conversation.interactive.title' });
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(toggle);
+    expect(capturedGuidSendDeps.at(-1)?.interactiveAnswers).toBe(true);
+    locationMock.key = 'another-new-conversation';
+    rerender(<GuidPage />);
+    expect(capturedGuidSendDeps.at(-1)?.interactiveAnswers).toBe(false);
+  });
+
+  it('gates the draft switch and first request when the plugin stops or the backend is unsupported', () => {
+    const { rerender } = render(<GuidPage />);
+    fireEvent.click(screen.getByRole('switch', { name: 'conversation.interactive.title' }));
+    interactiveFixture.available = false;
+    rerender(<GuidPage />);
+    expect(screen.getByRole('switch', { name: 'conversation.interactive.title' }).hasAttribute('disabled')).toBe(true);
+    expect(capturedGuidSendDeps.at(-1)?.interactiveAnswers).toBe(false);
+    interactiveFixture.available = true;
+    agentSelectionMock.selectedAssistantBackend = 'claude';
+    rerender(<GuidPage />);
+    expect(capturedGuidSendDeps.at(-1)?.interactiveAnswers).toBe(false);
   });
 
   it('keeps the existing replace contract for ordinary Guid prefills', () => {

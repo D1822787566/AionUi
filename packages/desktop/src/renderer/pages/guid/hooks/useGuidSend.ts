@@ -35,6 +35,7 @@ export type GuidSendDeps = {
   // Assistant state
   selectedAssistantId: string | null;
   selectedAssistantBackend: string;
+  interactiveAnswers?: boolean;
   selectedMode: string;
   selectedAcpModel: string | null;
   selectedThoughtLevelValue?: string;
@@ -84,6 +85,7 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
     loading,
     selectedAssistantId,
     selectedAssistantBackend,
+    interactiveAnswers = false,
     selectedMode,
     selectedAcpModel,
     selectedThoughtLevelValue,
@@ -192,6 +194,7 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
             conversation_overrides: assistantOverrides,
           },
           extra: {
+            interactive_answers: interactiveAnswers,
             default_files: files.map(chatFileRefPath),
             workspace: finalWorkspace,
             custom_workspace: isCustomWorkspace,
@@ -295,6 +298,7 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
     }
   }, [
     input,
+    interactiveAnswers,
     capabilityMentions,
     files,
     dir,

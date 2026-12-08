@@ -83,6 +83,7 @@ type GuidActionRowProps = {
 
   // Model selector node (rendered by parent for the desktop layout)
   modelSelectorNode: React.ReactNode;
+  interactiveModeNode?: React.ReactNode;
 
   // Flat model data for the mobile action sheet (desktop uses modelSelectorNode).
   isGeminiMode: boolean;
@@ -129,6 +130,7 @@ const GuidActionRow: React.FC<GuidActionRowProps> = ({
   promptTemplateButton,
   onFilesUploaded,
   modelSelectorNode,
+  interactiveModeNode,
   isGeminiMode,
   modelList,
   current_model,
@@ -665,6 +667,7 @@ const GuidActionRow: React.FC<GuidActionRowProps> = ({
           </div>
         )}
 
+        {interactiveModeNode}
         {speechInputNode}
         <Button
           shape='circle'

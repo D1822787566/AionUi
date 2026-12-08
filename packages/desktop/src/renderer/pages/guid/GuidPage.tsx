@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { DraftInteractiveModeToggle } from '@/renderer/components/Markdown/InteractiveAnswer/InteractiveModeToggle';
+import { useInteractiveRuntime } from '@/renderer/components/Markdown/InteractiveAnswer/useInteractiveRuntime';
 import CapabilityPicker from '@/renderer/components/chat/SendBox/CapabilityPicker';
 import {
   findCapabilityQueryAtCaret,
@@ -315,7 +317,11 @@ const GuidPage: React.FC = () => {
     [slashController.filteredCommands, slashController.query]
   );
 
+  const [interactiveAnswers, setInteractiveAnswers] = useState(false);
+  const { available: interactiveAvailable } = useInteractiveRuntime();
+  const supportsInteractiveAnswers = agentSelection.selectedAssistantBackend === 'aionrs';
   const send = useGuidSend({
+    interactiveAnswers: supportsInteractiveAnswers && interactiveAvailable && interactiveAnswers,
     conversation_id: draftConversationId,
     // Input state
     input: guidInput.input,
@@ -613,6 +619,7 @@ const GuidPage: React.FC = () => {
       // the seeded input instead of clearing it.
       skipNextClearRef.current = false;
     } else if (!preserveCurrentDraft) {
+      setInteractiveAnswers(false);
       guidInput.setInput('');
       guidInput.setFiles([]);
     }
@@ -692,6 +699,14 @@ const GuidPage: React.FC = () => {
       onFilesPicked={guidInput.handleFilesPicked}
       promptTemplateButton={promptTemplateButton}
       modelSelectorNode={modelSelectorNode}
+      interactiveModeNode={
+        <DraftInteractiveModeToggle
+          enabled={interactiveAnswers}
+          available={interactiveAvailable && supportsInteractiveAnswers}
+          disabled={guidInput.loading}
+          onChange={setInteractiveAnswers}
+        />
+      }
       isGeminiMode={isGeminiMode}
       modelList={modelSelection.modelList}
       current_model={modelSelection.current_model}
