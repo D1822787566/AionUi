@@ -6,6 +6,7 @@ import type { BlockResponse, InteractionState } from '@/common/chat/interactive/
 import { conversation as conversationIpc } from '@/common/adapter/ipcBridge';
 import { useInteractiveRuntime } from './useInteractiveRuntime';
 import { buildFrameDocument, validFrameMessage } from './frame';
+import { loadBundledAnswerFont, answerFontFamily } from './font';
 import { summarizeSpec } from '@/common/chat/interactive/summary';
 import collapseStyle from '@arco-design/web-react/es/Collapse/style/index.css?inline';
 import alertStyle from '@arco-design/web-react/es/Alert/style/index.css?inline';
@@ -83,6 +84,14 @@ export default function InteractiveAnswer({ conversation, message, line, raw, se
       if (type === 'ready') {
         committed = true;
         setReady(true);
+        syncTheme();
+        const target = frame.current?.contentWindow;
+        void loadBundledAnswerFont()
+          .catch((): ArrayBuffer | null => null)
+          .then((bytes) => {
+            if (disposed || frame.current?.contentWindow !== target) return;
+            target?.postMessage({ type: 'font', token, payload: { bytes, family: answerFontFamily() } }, '*');
+          });
         return;
       }
       if (type === 'height') {
@@ -149,6 +158,7 @@ export default function InteractiveAnswer({ conversation, message, line, raw, se
           token,
           payload: {
             dark: document.documentElement.getAttribute('data-theme') === 'dark',
+            family: answerFontFamily(),
             font: Math.max(12, Math.min(24, parseFloat(getComputedStyle(document.body).fontSize) || 14)),
           },
         },

@@ -27,9 +27,7 @@ body {
   padding: 12px;
   color: var(--color-text-1);
   background: var(--color-bg-1);
-  font:
-    14px/1.5 system-ui,
-    sans-serif;
+  font: 14px/1.5 var(--answer-font-family, 'Noto Sans SC', system-ui, sans-serif);
   overflow-wrap: anywhere;
 }
 * {
@@ -177,4 +175,16 @@ body {
   .grid {
     grid-template-columns: minmax(0, 1fr) !important;
   }
+}
+
+/* Arco controls and SVG labels live inside a separate document. */
+button,
+input,
+select,
+textarea,
+.arco-btn,
+.arco-select,
+.arco-input,
+svg text {
+  font-family: var(--answer-font-family, 'Noto Sans SC', system-ui, sans-serif);
 }

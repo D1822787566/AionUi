@@ -7,6 +7,7 @@ import { GenuiActionContext } from './vendor/action-context.ts';
 import type { GenuiSpec } from './vendor/spec.ts';
 import type { BlockInteractionState } from './vendor/state/interaction-store.ts';
 import { initialInteractionState } from './initialState';
+import { applyBundledFont } from './font';
 import { isResizeObserverNotification, observeFrameHeight } from './runtime';
 
 declare global {
@@ -24,14 +25,24 @@ const boot = window.__AIONUI_PLUGIN__;
 const initialState = initialInteractionState(boot.spec, boot.state);
 const post = (type: string, payload: unknown) => parent.postMessage({ type, token: boot.token, payload }, '*');
 window.addEventListener('message', (event) => {
-  if (event.source !== parent || event.data?.token !== boot.token || !['theme', 'busy'].includes(event.data?.type))
+  if (
+    event.source !== parent ||
+    event.data?.token !== boot.token ||
+    !['theme', 'busy', 'font'].includes(event.data?.type)
+  )
     return;
+  if (event.data.type === 'font') {
+    void applyBundledFont(event.data.payload);
+    return;
+  }
   if (event.data.type === 'busy') {
     const root = document.getElementById('root');
     if (root && typeof event.data.payload === 'boolean') root.inert = event.data.payload || !boot.interactive;
     return;
   }
-  const { dark, font } = event.data.payload ?? {};
+  const { dark, font, family } = event.data.payload ?? {};
+  if (typeof family === 'string' && family.length <= 1024)
+    document.documentElement.style.setProperty('--answer-font-family', family);
   if (typeof dark === 'boolean') document.body.setAttribute('arco-theme', dark ? 'dark' : 'light');
   if (typeof font === 'number' && font >= 12 && font <= 24) document.body.style.fontSize = `${font}px`;
 });

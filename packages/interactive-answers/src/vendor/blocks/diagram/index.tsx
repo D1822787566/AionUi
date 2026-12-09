@@ -27,8 +27,8 @@ import { renderSpecial } from './special.tsx';
 import { usePlayback, PlaybackControls, FlowParticle } from './Playback';
 import { t, type GenuiTextKey } from '../../i18n/runtime.ts';
 
-const FONT_SANS = "'Geist', -apple-system, 'Segoe UI', sans-serif";
-const FONT_MONO = "'Geist Mono', ui-monospace, 'SF Mono', monospace";
+const FONT_SANS = 'inherit';
+const FONT_MONO = 'inherit';
 
 /** Editorial constants (diagram-design §5–7). */
 const LEGEND_COL_W = 150;

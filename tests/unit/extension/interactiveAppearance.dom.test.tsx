@@ -3,6 +3,12 @@ import { render, cleanup, waitFor, fireEvent, screen, act } from '@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import InteractiveAnswer from '@/renderer/components/Markdown/InteractiveAnswer';
 
+const font = vi.hoisted(() => ({ load: vi.fn() }));
+vi.mock('@/renderer/components/Markdown/InteractiveAnswer/font', () => ({
+  loadBundledAnswerFont: font.load,
+  answerFontFamily: () => '"Noto Sans SC", sans-serif',
+}));
+
 const completed = vi.hoisted(() => new Set<(event: { session_id: string }) => void>());
 vi.mock('@/common/adapter/ipcBridge', () => ({
   conversation: {
@@ -34,10 +40,113 @@ vi.mock('@/common/chat/interactive/api', () => ({
   },
 }));
 beforeEach(() => {
+  font.load.mockReset();
+  font.load.mockResolvedValue(new ArrayBuffer(12));
   calls.block.mockReset();
   calls.block.mockResolvedValue({ spec: { items: [] }, fingerprint: 'test', interactive: true, error: null });
 });
 afterEach(cleanup);
+
+function frameMessage(frame: HTMLIFrameElement, type: string) {
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      origin: 'null',
+      source: frame.contentWindow,
+      data: { type, token: frame.name.replace('aionui-plugin-', ''), payload: null },
+    })
+  );
+}
+
+it('sends the bundled font only after a validated ready message', async () => {
+  const { container } = render(<InteractiveAnswer conversation='font' message='m' line={1} raw='{}' settled />);
+  await waitFor(() => expect(container.querySelector('iframe')).not.toBeNull());
+  const frame = container.querySelector('iframe')!;
+  const post = vi.spyOn(frame.contentWindow!, 'postMessage');
+  expect(font.load).not.toHaveBeenCalled();
+  await act(async () => {
+    frameMessage(frame, 'ready');
+  });
+  expect(post).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: 'font',
+      payload: {
+        bytes: expect.any(ArrayBuffer),
+        family: '"Noto Sans SC", sans-serif',
+      },
+    }),
+    '*'
+  );
+});
+
+it('does not send a late font to an unmounted frame', async () => {
+  let finish!: (bytes: ArrayBuffer) => void;
+  font.load.mockReturnValue(
+    new Promise<ArrayBuffer>((resolve) => {
+      finish = resolve;
+    })
+  );
+  const { container, unmount } = render(
+    <InteractiveAnswer conversation='font' message='m' line={1} raw='{}' settled />
+  );
+  await waitFor(() => expect(container.querySelector('iframe')).not.toBeNull());
+  const frame = container.querySelector('iframe')!;
+  const post = vi.spyOn(frame.contentWindow!, 'postMessage');
+  act(() => {
+    frameMessage(frame, 'ready');
+  });
+  post.mockClear();
+  unmount();
+  await act(async () => {
+    finish(new ArrayBuffer(12));
+  });
+  expect(post).not.toHaveBeenCalled();
+});
+
+it('keeps a failed local font read nonfatal and sends a fallback diagnostic to the frame', async () => {
+  font.load.mockRejectedValue(new Error('missing asset'));
+  const { container } = render(<InteractiveAnswer conversation='font' message='m' line={1} raw='{}' settled />);
+  await waitFor(() => expect(container.querySelector('iframe')).not.toBeNull());
+  const frame = container.querySelector('iframe')!;
+  const post = vi.spyOn(frame.contentWindow!, 'postMessage');
+  await act(async () => {
+    frameMessage(frame, 'ready');
+  });
+  expect(post).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: 'font',
+      payload: {
+        bytes: null,
+        family: '"Noto Sans SC", sans-serif',
+      },
+    }),
+    '*'
+  );
+  expect(container.textContent).not.toContain('messages.interactive.failed');
+});
+
+it('does not send a pending font to a replacement frame after retry', async () => {
+  let finish!: (bytes: ArrayBuffer) => void;
+  font.load.mockReturnValue(
+    new Promise<ArrayBuffer>((resolve) => {
+      finish = resolve;
+    })
+  );
+  const { container } = render(<InteractiveAnswer conversation='font' message='m' line={1} raw='{}' settled />);
+  await waitFor(() => expect(container.querySelector('iframe')).not.toBeNull());
+  const old = container.querySelector('iframe')!;
+  act(() => {
+    frameMessage(old, 'ready');
+    frameMessage(old, 'error');
+  });
+  fireEvent.click(screen.getByText('common.retry'));
+  await waitFor(() => expect(container.querySelector('iframe')).not.toBeNull());
+  const next = container.querySelector('iframe')!;
+  const post = vi.spyOn(next.contentWindow!, 'postMessage');
+  await act(async () => {
+    finish(new ArrayBuffer(12));
+  });
+  expect(post).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'font' }), '*');
+});
 
 it('carries the required Arco styles into Markdown shadow roots and sizes the frame without host utilities', async () => {
   const { container } = render(<InteractiveAnswer conversation='c' message='m' line={1} raw='{}' settled />);
