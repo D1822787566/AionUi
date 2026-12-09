@@ -344,7 +344,8 @@
     "bodyConfirmation": "Un agent attend votre confirmation",
     "bodyConfirmationNamed": "« {{name}} » attend votre confirmation",
     "bodyTurnCompleted": "L'agent a fini de répondre",
-    "bodyTurnCompletedNamed": "« {{name}} » a fini de répondre"
+    "bodyTurnCompletedNamed": "« {{name}} » a fini de répondre",
+    "completedUnreadCount": "Conversations terminées à consulter : {{count}}"
   },
   "notification": "Notifications",
   "cronNotificationEnabled": "Fin de tâche planifiée",

@@ -1956,6 +1956,9 @@ export type INotificationOptions = {
 export const notification = {
   show: bridge.buildProvider<void, INotificationOptions>('notification.show'),
   clicked: bridge.buildEmitter<{ conversation_id?: string }>('notification.clicked'),
+  setCompletionBadge: bridge.buildProvider<void, { count: number; icon: string | null; description: string }>(
+    'notification.setCompletionBadge'
+  ),
 };
 
 // ---------------------------------------------------------------------------

@@ -33,6 +33,7 @@ vi.mock('@/common', () => ({
     notification: {
       show: { provider: vi.fn() },
       clicked: { emit: (...args: unknown[]) => clickedEmit(...args) },
+      setCompletionBadge: { provider: vi.fn() },
     },
   },
 }));
@@ -50,11 +51,21 @@ vi.mock('@process/utils/initStorage', () => ({
 
 vi.mock('@/common/electronSafe', () => ({
   electronNotification: FakeElectronNotification,
+  electronNativeImage: {
+    createFromDataURL: vi.fn(() => ({ isEmpty: () => false, getSize: () => ({ width: 32, height: 32 }) })),
+  },
 }));
 
 vi.mock('fs', () => ({ default: { existsSync: () => false }, existsSync: () => false }));
 
-import { showNotification, setNotificationMainWindow } from '@/process/bridge/notificationBridge';
+import {
+  showNotification,
+  setNotificationMainWindow,
+  setCompletionBadge,
+  initNotificationBridge,
+} from '@/process/bridge/notificationBridge';
+import { ipcBridge } from '@/common';
+import { electronNativeImage } from '@/common/electronSafe';
 
 const makeWindow = (focused: boolean) => ({
   isDestroyed: () => false,
@@ -63,11 +74,14 @@ const makeWindow = (focused: boolean) => ({
   restore: vi.fn(),
   show: vi.fn(),
   focus: vi.fn(),
+  setOverlayIcon: vi.fn(),
 });
 
 let logSpy: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
+  vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+  setCompletionBadge({ count: 0, icon: null, description: '' });
   notificationEnabled = true;
   clickedEmit.mockClear();
   platformSend.mockClear();
@@ -77,6 +91,103 @@ beforeEach(() => {
 
 afterEach(() => {
   logSpy.mockRestore();
+  vi.restoreAllMocks();
+});
+
+describe('Windows completion badge', () => {
+  const header = Buffer.alloc(24);
+  Buffer.from('89504e470d0a1a0a', 'hex').copy(header);
+  header.write('IHDR', 12);
+  header.writeUInt32BE(32, 16);
+  header.writeUInt32BE(32, 20);
+  const png = 'data:image/png;base64,' + header.toString('base64');
+  it('sets the native overlay independently of the toast switch and window focus', () => {
+    notificationEnabled = false;
+    const win = makeWindow(true);
+    setNotificationMainWindow(win as never);
+    setCompletionBadge({ count: 2, icon: png, description: '2 completed conversations to review' });
+    expect(win.setOverlayIcon).toHaveBeenLastCalledWith(expect.any(Object), '2 completed conversations to review');
+  });
+
+  it('clears the overlay at zero and restores the last overlay on a replacement window', () => {
+    setCompletionBadge({ count: 2, icon: png, description: '2 completed' });
+    const replacement = makeWindow(false);
+    setNotificationMainWindow(replacement as never);
+    expect(replacement.setOverlayIcon).toHaveBeenLastCalledWith(expect.any(Object), '2 completed');
+    setCompletionBadge({ count: 0, icon: null, description: 'ignored' });
+    expect(replacement.setOverlayIcon).toHaveBeenLastCalledWith(null, '');
+  });
+
+  it.each([-1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])('rejects invalid count %s', (count) => {
+    expect(() => setCompletionBadge({ count, icon: png, description: '' })).toThrow('Invalid completion badge');
+  });
+
+  it.each([
+    null,
+    'https://example.com/a.png',
+    'data:image/svg+xml;base64,AAAA',
+    'data:image/png;base64,' + 'A'.repeat(32768),
+  ])('rejects a missing, remote or oversized image', (icon) => {
+    expect(() => setCompletionBadge({ count: 1, icon, description: '' })).toThrow('Invalid completion badge PNG');
+  });
+
+  it('rejects malformed descriptions and image dimensions', () => {
+    expect(() => setCompletionBadge({ count: 1, icon: png, description: 'a'.repeat(513) })).toThrow();
+    vi.mocked(electronNativeImage!.createFromDataURL).mockReturnValueOnce({
+      isEmpty: () => false,
+      getSize: () => ({ width: 1024, height: 1024 }),
+    } as never);
+    expect(() => setCompletionBadge({ count: 1, icon: png, description: '' })).toThrow(
+      'Invalid completion badge dimensions'
+    );
+    vi.mocked(electronNativeImage!.createFromDataURL).mockReturnValueOnce({
+      isEmpty: () => true,
+      getSize: () => ({ width: 0, height: 0 }),
+    } as never);
+    expect(() => setCompletionBadge({ count: 1, icon: png, description: '' })).toThrow(
+      'Invalid completion badge dimensions'
+    );
+  });
+
+  it('checks PNG header dimensions before invoking the native image decoder', () => {
+    const oversized = Buffer.from(header);
+    oversized.writeUInt32BE(100000, 16);
+    vi.mocked(electronNativeImage!.createFromDataURL).mockClear();
+    expect(() =>
+      setCompletionBadge({ count: 1, icon: 'data:image/png;base64,' + oversized.toString('base64'), description: '' })
+    ).toThrow('Invalid completion badge dimensions');
+    expect(electronNativeImage!.createFromDataURL).not.toHaveBeenCalled();
+  });
+
+  it('keeps the notification bridge alive when the native overlay API throws', () => {
+    const win = makeWindow(false);
+    setNotificationMainWindow(win as never);
+    win.setOverlayIcon.mockImplementation(() => {
+      throw new Error('window closing');
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => setCompletionBadge({ count: 1, icon: png, description: '1 completed' })).not.toThrow();
+    expect(error).toHaveBeenCalledWith('[Notification] Failed to update completion badge:', expect.any(Error));
+    setNotificationMainWindow(makeWindow(false) as never);
+  });
+
+  it('does not touch native overlays on non-Windows platforms or destroyed windows', () => {
+    const win = makeWindow(false);
+    setNotificationMainWindow(win as never);
+    win.setOverlayIcon.mockClear();
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux');
+    setCompletionBadge({ count: 1, icon: png, description: '' });
+    expect(win.setOverlayIcon).not.toHaveBeenCalled();
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+    setNotificationMainWindow({ ...win, isDestroyed: () => true } as never);
+    setCompletionBadge({ count: 1, icon: png, description: '' });
+    expect(win.setOverlayIcon).not.toHaveBeenCalled();
+  });
+
+  it('registers the badge on the existing IPC provider', () => {
+    initNotificationBridge();
+    expect(ipcBridge.notification.setCompletionBadge.provider).toHaveBeenCalledWith(setCompletionBadge);
+  });
 });
 
 describe('showNotification', () => {

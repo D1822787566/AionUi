@@ -8,6 +8,8 @@ import { renderHook } from '@testing-library/react';
 
 const streamHandlers: Array<(e: unknown) => void> = [];
 const showInvoke = vi.fn();
+const badgeInvoke = vi.fn().mockResolvedValue(undefined);
+let completionUnreadCount = 0;
 let isDesktop = true;
 let settingEnabled = true;
 let snapshotName: string | undefined;
@@ -24,6 +26,7 @@ vi.mock('@/common', () => ({
     },
     notification: {
       show: { invoke: (...args: unknown[]) => showInvoke(...args) },
+      setCompletionBadge: { invoke: (...args: unknown[]) => badgeInvoke(...args) },
     },
   },
 }));
@@ -31,10 +34,17 @@ vi.mock('@/renderer/utils/platform', () => ({ isElectronDesktop: () => isDesktop
 vi.mock('@/common/config/configService', () => ({ configService: { get: () => settingEnabled } }));
 vi.mock('@/renderer/pages/conversation/GroupedHistory/hooks/useConversationListSync', () => ({
   getSnapshotConversationName: () => snapshotName,
+  useConversationListSync: () => ({ completionUnreadCount }),
+}));
+vi.mock('@/renderer/hooks/system/notification/completionBadgeIcon', () => ({
+  createCompletionBadgeIcon: (count: number) => (count > 0 ? 'data:image/png;base64,AAAA' : null),
 }));
 // Interpolate the name so tests can assert both the key chosen and the value passed.
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (k: string, params?: { name?: string }) => (params?.name ? `${k}::${params.name}` : k) }),
+  useTranslation: () => ({
+    t: (k: string, params?: { name?: string; count?: number }) =>
+      params?.name ? `${k}::${params.name}` : params?.count ? `${k}::${params.count}` : k,
+  }),
 }));
 
 import { useDesktopTurnNotification } from '@/renderer/hooks/system/notification/useDesktopTurnNotification';
@@ -47,9 +57,30 @@ beforeEach(() => {
   isDesktop = true;
   settingEnabled = true;
   snapshotName = undefined;
+  completionUnreadCount = 0;
+  badgeInvoke.mockClear();
 });
 
 describe('useDesktopTurnNotification', () => {
+  it('syncs completed unread count separately from notifications and clears at zero', () => {
+    completionUnreadCount = 150;
+    settingEnabled = false;
+    const { rerender } = renderHook(() => useDesktopTurnNotification());
+    expect(badgeInvoke).toHaveBeenLastCalledWith({
+      count: 150,
+      icon: 'data:image/png;base64,AAAA',
+      description: 'settings.browserNotification.completedUnreadCount::150',
+    });
+    completionUnreadCount = 0;
+    rerender();
+    expect(badgeInvoke).toHaveBeenLastCalledWith({ count: 0, icon: null, description: '' });
+  });
+
+  it('never sends a desktop badge update in the WebUI', () => {
+    isDesktop = false;
+    renderHook(() => useDesktopTurnNotification());
+    expect(badgeInvoke).not.toHaveBeenCalled();
+  });
   it('invokes the native notification on a finish stream message when unfocused', () => {
     renderHook(() => useDesktopTurnNotification());
     emitStream({ type: 'finish', conversation_id: 's1', turn_id: 't1' });

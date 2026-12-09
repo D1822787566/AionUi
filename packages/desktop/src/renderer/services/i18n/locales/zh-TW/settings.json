@@ -344,7 +344,8 @@
     "bodyConfirmation": "有一個 agent 正在等待你的確認",
     "bodyConfirmationNamed": "「{{name}}」正在等待你確認",
     "bodyTurnCompleted": "已完成本輪回覆",
-    "bodyTurnCompletedNamed": "「{{name}}」已完成本輪回覆"
+    "bodyTurnCompletedNamed": "「{{name}}」已完成本輪回覆",
+    "completedUnreadCount": "{{count}} 個已完成會話待查看"
   },
   "notification": "通知",
   "cronNotificationEnabled": "定時任務完成通知",

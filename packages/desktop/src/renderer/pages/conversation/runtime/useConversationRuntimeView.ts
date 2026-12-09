@@ -9,6 +9,8 @@ import type { TConversationRuntimeSummary } from '@/common/config/storage';
 import {
   reconcileGeneratingFromRuntime,
   reconcileWaitingConfirmationFromRuntime,
+  markConversationStopRequested,
+  clearConversationStopRequested,
 } from '@/renderer/pages/conversation/GroupedHistory/hooks/useConversationListSync';
 import { getConversationOrNull } from '@/renderer/pages/conversation/utils/conversationCache';
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
@@ -175,6 +177,7 @@ export const useConversationRuntimeView = (conversation_id: string): UseConversa
 
   const markStopRequested = useCallback(
     (turn_id: string) => {
+      markConversationStopRequested(conversation_id, turn_id);
       flushRuntimeViewLogs(localStopRequested(conversation_id, turn_id));
     },
     [conversation_id]
@@ -207,6 +210,7 @@ export const useConversationRuntimeView = (conversation_id: string): UseConversa
 
   const resetLocalRuntimeGate = useCallback(
     (reason: string) => {
+      if (reason === 'stop_failed') clearConversationStopRequested(conversation_id);
       flushRuntimeViewLogs(resetLocalGate(conversation_id, normalizeReason(reason)));
     },
     [conversation_id]

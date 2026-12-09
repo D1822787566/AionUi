@@ -13,17 +13,69 @@
 
 import { getPlatformServices } from '@/common/platform';
 import { ipcBridge } from '@/common';
-import { electronNotification } from '@/common/electronSafe';
+import { electronNativeImage, electronNotification } from '@/common/electronSafe';
 import { ProcessConfig } from '@process/utils/initStorage';
-import type { BrowserWindow } from 'electron';
+import type { BrowserWindow, NativeImage } from 'electron';
 import path from 'path';
 import fs from 'fs';
 
 // Main window reference, used to gate on focus and to focus + navigate on click.
 let mainWindowRef: BrowserWindow | null = null;
+let completionBadgeImage: NativeImage | null = null;
+let completionBadgeDescription = '';
+
+const applyCompletionBadge = (): void => {
+  if (process.platform !== 'win32' || !mainWindowRef || mainWindowRef.isDestroyed()) return;
+  try {
+    mainWindowRef.setOverlayIcon(completionBadgeImage, completionBadgeDescription);
+  } catch (error) {
+    console.error('[Notification] Failed to update completion badge:', error);
+  }
+};
+
+/** Accept only a small local PNG and a finite conversation count from the renderer. */
+export const setCompletionBadge = ({
+  count,
+  icon,
+  description,
+}: {
+  count: number;
+  icon: string | null;
+  description: string;
+}): void => {
+  if (!Number.isSafeInteger(count) || count < 0 || typeof description !== 'string' || description.length > 512) {
+    throw new Error('Invalid completion badge');
+  }
+  if (process.platform !== 'win32' || !electronNativeImage) return;
+  let image: NativeImage | null = null;
+  if (count > 0) {
+    if (typeof icon !== 'string' || icon.length > 32768 || !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(icon)) {
+      throw new Error('Invalid completion badge PNG');
+    }
+    const png = Buffer.from(icon.slice('data:image/png;base64,'.length), 'base64');
+    if (
+      png.length < 24 ||
+      png.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' ||
+      png.toString('ascii', 12, 16) !== 'IHDR' ||
+      png.readUInt32BE(16) !== 32 ||
+      png.readUInt32BE(20) !== 32
+    ) {
+      throw new Error('Invalid completion badge dimensions');
+    }
+    image = electronNativeImage.createFromDataURL(icon);
+    const size = image.getSize();
+    if (image.isEmpty() || size.width !== 32 || size.height !== 32) {
+      throw new Error('Invalid completion badge dimensions');
+    }
+  }
+  completionBadgeImage = image;
+  completionBadgeDescription = count > 0 ? description : '';
+  applyCompletionBadge();
+};
 
 export const setNotificationMainWindow = (win: BrowserWindow): void => {
   mainWindowRef = win;
+  applyCompletionBadge();
 };
 
 /**
@@ -112,6 +164,7 @@ export async function showNotification({
  * Register IPC provider so renderer can trigger notifications cross-process.
  */
 export function initNotificationBridge(): void {
+  ipcBridge.notification.setCompletionBadge.provider(setCompletionBadge);
   ipcBridge.notification.show.provider(async (options) => {
     await showNotification(options);
   });

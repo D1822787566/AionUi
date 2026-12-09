@@ -344,7 +344,8 @@
     "bodyConfirmation": "An agent is waiting for your confirmation",
     "bodyConfirmationNamed": "\"{{name}}\" is waiting for your confirmation",
     "bodyTurnCompleted": "The agent has finished responding",
-    "bodyTurnCompletedNamed": "\"{{name}}\" has finished responding"
+    "bodyTurnCompletedNamed": "\"{{name}}\" has finished responding",
+    "completedUnreadCount": "{{count}} completed conversations to review"
   },
   "notification": "Notifications",
   "cronNotificationEnabled": "Scheduled Task Completion",

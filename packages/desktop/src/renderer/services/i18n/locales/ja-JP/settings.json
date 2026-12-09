@@ -344,7 +344,8 @@
     "bodyConfirmation": "エージェントが確認を待っています",
     "bodyConfirmationNamed": "「{{name}}」が確認を待っています",
     "bodyTurnCompleted": "エージェントが応答を完了しました",
-    "bodyTurnCompletedNamed": "「{{name}}」の応答が完了しました"
+    "bodyTurnCompletedNamed": "「{{name}}」の応答が完了しました",
+    "completedUnreadCount": "確認待ちの完了した会話：{{count}} 件"
   },
   "notification": "通知",
   "cronNotificationEnabled": "定期タスク完了通知",

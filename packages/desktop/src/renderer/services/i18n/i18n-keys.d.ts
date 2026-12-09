@@ -2140,6 +2140,7 @@ export type I18nKey =
   | 'settings.browserNotification.bodyConfirmationNamed'
   | 'settings.browserNotification.bodyTurnCompleted'
   | 'settings.browserNotification.bodyTurnCompletedNamed'
+  | 'settings.browserNotification.completedUnreadCount'
   | 'settings.browserNotification.denied'
   | 'settings.browserNotification.enable'
   | 'settings.browserNotification.granted'

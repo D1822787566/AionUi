@@ -9,8 +9,12 @@ import { useTranslation } from 'react-i18next';
 import { ipcBridge } from '@/common';
 import { configService } from '@/common/config/configService';
 import { isElectronDesktop } from '@/renderer/utils/platform';
-import { getSnapshotConversationName } from '@/renderer/pages/conversation/GroupedHistory/hooks/useConversationListSync';
+import {
+  getSnapshotConversationName,
+  useConversationListSync,
+} from '@/renderer/pages/conversation/GroupedHistory/hooks/useConversationListSync';
 import { createBrowserNotificationController, truncateConversationName } from './browserNotificationCore';
+import { createCompletionBadgeIcon } from './completionBadgeIcon';
 
 /**
  * Desktop-only: fire a native system notification when an agent turn finishes.
@@ -27,6 +31,23 @@ import { createBrowserNotificationController, truncateConversationName } from '.
  */
 export const useDesktopTurnNotification = (): void => {
   const { t } = useTranslation();
+  const { completionUnreadCount } = useConversationListSync();
+
+  useEffect(() => {
+    if (!isElectronDesktop()) return;
+    const icon = createCompletionBadgeIcon(completionUnreadCount);
+    if (completionUnreadCount > 0 && !icon) return;
+    void ipcBridge.notification.setCompletionBadge
+      .invoke({
+        count: completionUnreadCount,
+        icon,
+        description:
+          completionUnreadCount > 0
+            ? t('settings.browserNotification.completedUnreadCount', { count: completionUnreadCount })
+            : '',
+      })
+      .catch((error) => console.error('[Notification] Failed to sync completion badge:', error));
+  }, [completionUnreadCount, t]);
 
   useEffect(() => {
     if (!isElectronDesktop()) return;

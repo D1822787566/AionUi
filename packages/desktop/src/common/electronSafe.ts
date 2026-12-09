@@ -50,7 +50,10 @@ type ElectronModule = {
   powerSaveBlocker: PowerSaveBlockerModule;
   BrowserWindow: typeof BrowserWindowClass;
   Menu: typeof MenuClass;
-  nativeImage: { createFromPath(path: string): NativeImageClass };
+  nativeImage: {
+    createFromPath(path: string): NativeImageClass;
+    createFromDataURL(dataURL: string): NativeImageClass;
+  };
   Notification: typeof NotificationClass;
   Tray: typeof TrayClass;
 };
@@ -79,6 +82,7 @@ export const electronMenu: typeof MenuClass | null = _electron?.Menu ?? null;
 
 export const electronNativeImage: {
   createFromPath(path: string): NativeImageClass;
+  createFromDataURL(dataURL: string): NativeImageClass;
 } | null = _electron?.nativeImage ?? null;
 
 export const electronTray: typeof TrayClass | null = _electron?.Tray ?? null;

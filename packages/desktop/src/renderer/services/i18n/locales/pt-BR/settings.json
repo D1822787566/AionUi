@@ -344,7 +344,8 @@
     "bodyConfirmation": "Um agente está aguardando sua confirmação",
     "bodyConfirmationNamed": "\"{{name}}\" está aguardando sua confirmação",
     "bodyTurnCompleted": "O agente terminou de responder",
-    "bodyTurnCompletedNamed": "\"{{name}}\" terminou de responder"
+    "bodyTurnCompletedNamed": "\"{{name}}\" terminou de responder",
+    "completedUnreadCount": "Conversas concluídas para revisar: {{count}}"
   },
   "notification": "Notificações",
   "cronNotificationEnabled": "Conclusão de Tarefa Agendada",

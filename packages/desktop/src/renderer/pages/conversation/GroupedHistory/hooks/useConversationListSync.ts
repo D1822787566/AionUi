@@ -52,10 +52,6 @@ const isTerminalStreamMessage = (message: { type: string; data: unknown }): bool
   );
 };
 
-const isTerminalTurnState = (state: string): boolean => {
-  return state === 'ai_waiting_input' || state === 'error' || state === 'stopped';
-};
-
 export type SidebarStreamGuardDecision = {
   markGenerating: boolean;
   clearCompleted: boolean;
@@ -273,6 +269,25 @@ let conversation_idsState = new Set<string>();
 // backfilled); a missing key = not loaded yet (caller placeholders).
 let projectIdByIdState = new Map<string, string | null>();
 let activeConversationIdState: string | null = null;
+let hiddenConversationIdsState = new Set<string>();
+const seenCompletionTurns = new Set<string>();
+const unsuccessfulTurns = new Set<string>();
+const stoppedTurnByConversation = new Map<string, string>();
+const completionTurnKey = (conversationId: string, turnId?: string | null): string =>
+  JSON.stringify([conversationId, turnId || null]);
+
+const isViewingActiveConversation = (conversationId: string): boolean =>
+  activeConversationIdState === conversationId && !document.hidden && document.hasFocus();
+
+/** Called before either send box sends its stop request, even if the user switches away afterwards. */
+export const markConversationStopRequested = (conversationId: string, turnId: string): void => {
+  stoppedTurnByConversation.set(conversationId, completionTurnKey(conversationId, turnId));
+};
+
+/** A rejected stop request must not suppress a later successful finish. */
+export const clearConversationStopRequested = (conversationId: string): void => {
+  stoppedTurnByConversation.delete(conversationId);
+};
 let snapshotState: ConversationListSyncSnapshot = {
   conversations: conversationsState,
   generatingConversationIds: generatingConversationIdsState,
@@ -345,6 +360,13 @@ const refreshConversations = () => {
           return extra?.is_health_check !== true && !extra?.team_id && !extra?.teamId;
         });
         conversationsState = filteredData;
+        const visibleIds = new Set(filteredData.map((conversation) => conversation.id));
+        hiddenConversationIdsState = new Set(
+          items.filter((conversation) => !visibleIds.has(conversation.id)).map((conversation) => conversation.id)
+        );
+        completionUnreadConversationIdsState = new Set(
+          [...completionUnreadConversationIdsState].filter((id) => !hiddenConversationIdsState.has(id))
+        );
         // Use ALL conversation IDs (including team/legacy health-check rows) so the
         // responseStream listener recognises them as known and doesn't
         // trigger an infinite refreshConversations loop.
@@ -501,7 +523,7 @@ export const reconcileWaitingConfirmationFromRuntime = (
 };
 
 const markCompletionUnread = (conversation_id: string) => {
-  if (completionUnreadConversationIdsState.has(conversation_id)) {
+  if (hiddenConversationIdsState.has(conversation_id) || completionUnreadConversationIdsState.has(conversation_id)) {
     return;
   }
 
@@ -578,6 +600,9 @@ const logLateStreamIgnored = (conversation_id: string, type: string) => {
 
 const setActiveConversationState = (conversation_id: string | null) => {
   activeConversationIdState = conversation_id;
+  if (conversation_id && isViewingActiveConversation(conversation_id)) {
+    clearCompletionUnreadState(conversation_id);
+  }
 };
 
 const initializeConversationListSyncStore = () => {
@@ -587,6 +612,14 @@ const initializeConversationListSyncStore = () => {
 
   isStoreInitialized = true;
   refreshConversations();
+
+  const clearViewedCompletion = () => {
+    if (activeConversationIdState && isViewingActiveConversation(activeConversationIdState)) {
+      clearCompletionUnreadState(activeConversationIdState);
+    }
+  };
+  window.addEventListener('focus', clearViewedCompletion);
+  document.addEventListener('visibilitychange', clearViewedCompletion);
 
   addEventListener('chat.history.refresh', refreshConversations);
   ipcBridge.conversation.listChanged.on((event) => {
@@ -616,9 +649,18 @@ const initializeConversationListSyncStore = () => {
     }
 
     if (isTerminalStreamMessage(message)) {
-      const wasGenerating = generatingConversationIdsState.has(conversation_id);
-      if (wasGenerating && activeConversationIdState !== conversation_id) {
-        markCompletionUnread(conversation_id);
+      const key = completionTurnKey(conversation_id, message.turn_id);
+      if (message.type !== 'finish') {
+        unsuccessfulTurns.add(key);
+      } else if (!seenCompletionTurns.has(key)) {
+        seenCompletionTurns.add(key);
+        if (
+          !unsuccessfulTurns.has(key) &&
+          stoppedTurnByConversation.get(conversation_id) !== key &&
+          !isViewingActiveConversation(conversation_id)
+        ) {
+          markCompletionUnread(conversation_id);
+        }
       }
       clearGenerating(conversation_id, 'terminal');
       clearAllWaitingConfirmation(conversation_id);
@@ -645,6 +687,12 @@ const initializeConversationListSyncStore = () => {
     if (decision.clearCompleted) {
       clearCompleted(conversation_id);
     }
+    // Legacy streams without a turn id can still distinguish a fresh start.
+    if (message.type === 'start' && !message.turn_id) {
+      const key = completionTurnKey(conversation_id);
+      seenCompletionTurns.delete(key);
+      unsuccessfulTurns.delete(key);
+    }
     if (decision.lateIgnored) {
       logLateStreamIgnored(conversation_id, message.type);
       return;
@@ -654,9 +702,8 @@ const initializeConversationListSyncStore = () => {
     }
   });
   ipcBridge.conversation.turnCompleted.on((event) => {
-    if (isTerminalTurnState(event.state) && activeConversationIdState !== event.session_id) {
-      markCompletionUnread(event.session_id);
-    }
+    // Backend "finished" is generic cleanup, including errors and cancellation.
+    // Only the successful stream finish above may create completion unread.
     markCompleted(event.session_id, event.turn_id);
     clearGenerating(event.session_id, 'turnCompleted');
     refreshConversations();
@@ -681,7 +728,7 @@ export const useConversationListSync = () => {
   );
 
   const clearCompletionUnread = useCallback((conversation_id: string) => {
-    clearCompletionUnreadState(conversation_id);
+    if (isViewingActiveConversation(conversation_id)) clearCompletionUnreadState(conversation_id);
   }, []);
 
   const markManualUnread = useCallback((conversation_id: string) => {
@@ -726,6 +773,7 @@ export const useConversationListSync = () => {
 
   return {
     conversations,
+    completionUnreadCount: completionUnreadConversationIds.size,
     isConversationGenerating,
     isConversationWaitingConfirmation,
     hasCompletionUnread,

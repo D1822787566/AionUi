@@ -352,7 +352,8 @@
     "bodyConfirmation": "Агент ожидает вашего подтверждения",
     "bodyConfirmationNamed": "«{{name}}» ожидает вашего подтверждения",
     "bodyTurnCompleted": "Агент завершил ответ",
-    "bodyTurnCompletedNamed": "«{{name}}» завершил ответ"
+    "bodyTurnCompletedNamed": "«{{name}}» завершил ответ",
+    "completedUnreadCount": "Завершённые беседы для просмотра: {{count}}"
   },
   "notification": "Уведомления",
   "cronNotificationEnabled": "Уведомление о завершении запланированных задач",
