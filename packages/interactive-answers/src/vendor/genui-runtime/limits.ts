@@ -67,8 +67,8 @@ export const GENUI_LIMITS = {
   maxBlocksRows: 14,
   maxBlocksCells: 16,
   /** Maximum `diagram` nodes / edges / zones / focal accents. */
-  maxDiagramNodes: 9,
-  maxDiagramEdges: 12,
+  maxDiagramNodes: 12,
+  maxDiagramEdges: 16,
   maxDiagramZones: 3,
   maxDiagramFocal: 2,
   maxDiagramLabel: 14,

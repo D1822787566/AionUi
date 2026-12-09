@@ -17,6 +17,8 @@ import {
 } from '@arco-design/web-react';
 import { GENUI_CHECKBOX_VALUE, type GenuiNode } from '../spec.ts';
 import type { AnswersState, GenuiBlockProps } from './state.ts';
+import { DiagramNode } from './diagram/index.tsx';
+import type { GenuiDiagram } from '../spec.ts';
 
 type Node = GenuiNode & Record<string, unknown>;
 const display = (v: unknown): string =>
@@ -214,6 +216,8 @@ export function renderNode(
       );
     case 'chart':
       return <Chart key={key} node={node} />;
+    case 'diagram':
+      return <DiagramNode key={key} node={node as unknown as GenuiDiagram} />;
     case 'table': {
       const columns = node.columns as string[];
       const query = (state.fields[String(node.filter)] ?? '').toLowerCase();

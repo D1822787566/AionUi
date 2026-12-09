@@ -7,6 +7,12 @@ stat: {"type":"stat","label":string,"value":string (use "{{computedId}}" for cal
 list: {"type":"list","items":string[],"filter"?:fieldId}.
 table: {"type":"table","columns":string[],"rows":(string|number|{"$computed":id})[][],"filter"?:inputId,"sortField"?:selectId}.
 chart: {"type":"chart","kind":"bars"|"line"|"donut","data":[{"label":string,"value":number}]}.
+diagram: {"type":"diagram","kind":kind,"title"?:string,"variant"?:"light"|"dark"|"editorial","nodes":DiagramNode[],"edges"?:DiagramEdge[],"zones"?:DiagramZone[]}.
+diagram kinds: architecture, flowchart, sequence, state, er, timeline, gantt, swimlane, quadrant, radar, loop, nested, tree, org-chart, layers, venn, pyramid, bar, line, scatter, high-level, process, medallion, data-flow, dp-integration, dp-security-matrix, it-state.
+DiagramNode: {"id":identifier,"label":string,"sub"?:string,"description"?:string,"type"?:"focal"|"backend"|"store"|"external"|"input"|"optional"|"security","tag"?:string,"x"?:number,"y"?:number,"w"?:number,"h"?:number,"start"?:number,"end"?:number,"lane"?:string,"value"?:number}.
+DiagramEdge: {"from":id,"to":id,"label"?:string,"kind"?:"solid"|"dashed"|"accent"|"link"}; DiagramZone: {"label":string,"x"?:number,"y"?:number,"w"?:number,"h"?:number}.
+Use diagram for flowcharts, architectures, sequence, ER and gantt instead of ASCII art. Max 12 nodes, 16 edges, 3 zones. Sequence: nodes are participants, edges are messages in reading order. ER: put entity fields in description/sub separated by ";". Gantt/timeline: use numeric start/end and optional lane. Radar: value is 0..100. Nodes animate in automatically when no steps are present.
+For narrated flowchart playback, add optional "steps":[{"title":string,"description":string,"nodes":[declaredNodeId],"edges":[zeroBasedEdgeIndex]}] (1..32 steps). Keep the topology visible and explain one operation per step. References must exist in the same diagram. A branch scenario follows only the explicit edges; do not invent a true runtime execution trace. Playback is local with play/pause/previous/next/replay/speed; no action or model call is needed. The first trial accepts steps only for flowchart.
 input: {"type":"input","id":identifier,"label":string,"inputType":"text"|"number","value"?:string}.
 select: {"type":"select","id":identifier,"label":string,"options":string[],"selected"?:index}.
 radio uses group instead of id; checkbox: {"type":"checkbox","group":identifier,"label":string,"checked"?:boolean}.

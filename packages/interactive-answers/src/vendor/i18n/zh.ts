@@ -395,6 +395,14 @@ export const ZH: Record<keyof typeof EN, string> = {
   'action.payload': ' 组件数据: {json}',
 
   // ------------------------------------------------------------- 图示
+  'dgm.title': '图解',
+  'dgm.play': '播放',
+  'dgm.pause': '暂停',
+  'dgm.previous': '上一步',
+  'dgm.next': '下一步',
+  'dgm.speed': '播放速度',
+  'dgm.progress': '演示进度',
+  'dgm.replay': '重播',
   'dgm.legend': '图例',
   'dgm.legend.focal': '焦点',
   'dgm.legend.backend': '后端',

@@ -407,6 +407,14 @@ export const EN = {
   'action.payload': ' Component data: {json}',
 
   // ------------------------------------------------------------- diagram
+  'dgm.title': 'Diagram',
+  'dgm.play': 'Play',
+  'dgm.pause': 'Pause',
+  'dgm.previous': 'Previous',
+  'dgm.next': 'Next',
+  'dgm.speed': 'Playback speed',
+  'dgm.progress': 'Playback progress',
+  'dgm.replay': 'Replay',
   'dgm.legend': 'LEGEND',
   'dgm.legend.focal': 'Focal',
   'dgm.legend.backend': 'Backend',

@@ -1245,6 +1245,14 @@ export interface GenuiDiagramNode {
   h?: number;
   /** Optional rectangular type tag (e.g. `API`). */
   tag?: string;
+  /** Timeline/gantt start position (numeric time unit). */
+  start?: number;
+  /** Timeline/gantt end position (numeric time unit). */
+  end?: number;
+  /** Swimlane / gantt lane label. */
+  lane?: string;
+  /** Numeric value for bar/line/scatter/radar/pyramid kinds. */
+  value?: number;
 }
 
 /** One connector between two nodes. */
@@ -1294,6 +1302,14 @@ export interface GenuiDiagramZone {
  * grid, complexity budget, focal accent budget — so the model cannot emit
  * "AI slop" schematics.
  */
+/** Local narration step; edge indexes refer to this diagram's immutable edge array. */
+export type DiagramPlaybackStep = {
+  title: string;
+  description: string;
+  nodes: string[];
+  edges: number[];
+};
+
 export interface GenuiDiagram {
   type: 'diagram';
   /** 保存所选节点 ID，供周边组件读取。 */
@@ -1312,6 +1328,8 @@ export interface GenuiDiagram {
   zones?: GenuiDiagramZone[];
   /** Optional semantic-token overrides. */
   theme?: GenuiDiagramTheme;
+  /** Optional narrated playback; first trial supports flowchart only. */
+  steps?: DiagramPlaybackStep[];
 }
 
 /* ---------------- v1.6: ECharts ---------------- */
