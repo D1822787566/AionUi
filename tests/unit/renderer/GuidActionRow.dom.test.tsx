@@ -181,6 +181,22 @@ const renderActionRow = (overrides: Partial<React.ComponentProps<typeof GuidActi
   );
 
 describe('GuidActionRow skill/MCP submenu search', () => {
+  it('finds a Skill by description before creating a conversation', () => {
+    const skills = makeSkills(8);
+    skills[0].description = 'unique workflow';
+    renderActionRow({ allSkills: skills });
+    fireEvent.change(screen.getByTestId('guid-skill-search'), { target: { value: 'unique workflow' } });
+    expect(screen.getByRole('checkbox', { name: 'skill-0' })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'skill-1' })).not.toBeInTheDocument();
+  });
+  it('finds an MCP by description before creating a conversation', () => {
+    const servers = makeMcpServers(8);
+    servers[0].description = 'unique service';
+    renderActionRow({ mcpServers: servers });
+    fireEvent.change(screen.getByTestId('guid-mcp-search'), { target: { value: 'unique service' } });
+    expect(screen.getByRole('checkbox', { name: 'server-0' })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'server-1' })).not.toBeInTheDocument();
+  });
   it.each([false, true])('removes the redundant message-specific entry (mobile: %s)', (isMobile) => {
     environment.isMobile = isMobile;
     renderActionRow();

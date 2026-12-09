@@ -5,6 +5,7 @@ import { Alert, Button, Checkbox, Input, Menu, Modal, Spin } from '@arco-design/
 import { Lightning, Shield } from '@icon-park/react';
 import styles from './Capabilities/capabilities.module.css';
 import CapabilityMenuList from './Capabilities/CapabilityMenuList';
+import CapabilityDescription from './Capabilities/CapabilityDescription';
 import { DROPDOWN_SEARCH_THRESHOLD } from '@/renderer/components/agent/runtimeSelectorOptions';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -148,11 +149,13 @@ export default function CapabilityPicker({
         key: `${scope}:${item.capability!.key}`,
         name: item.name,
         description: item.description,
+        missing: false,
       })),
       ...missing.map((key) => ({
         key,
         name: key.slice(key.indexOf(':') + 1),
         description: t('conversation.capabilities.notInCatalog'),
+        missing: true,
       })),
     ].filter((item) =>
       `${item.name} ${item.description ?? ''}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())
@@ -211,19 +214,21 @@ export default function CapabilityPicker({
                       toggle();
                     }}
                   >
-                    <div className={`flex items-center gap-8px ${styles.pickerRow}`}>
-                      <Checkbox
-                        checked={saved}
-                        disabled={blocked}
-                        onClick={(event) => event.stopPropagation()}
-                        onChange={toggle}
-                      >
-                        <span className='text-13px' title={item.name}>
-                          {item.name}
-                        </span>
-                      </Checkbox>
-                    </div>
-                    {item.description && <div className='text-12px text-t-secondary mt-4px'>{item.description}</div>}
+                    <CapabilityDescription description={item.missing ? undefined : item.description} disabled={blocked}>
+                      <div className={`flex items-center gap-8px ${styles.pickerRow}`}>
+                        <Checkbox
+                          checked={saved}
+                          disabled={blocked}
+                          onClick={(event) => event.stopPropagation()}
+                          onChange={toggle}
+                        >
+                          <span className='text-13px' title={item.name}>
+                            {item.name}
+                          </span>
+                        </Checkbox>
+                      </div>
+                    </CapabilityDescription>
+                    {item.missing && <div className='text-12px text-t-secondary mt-4px'>{item.description}</div>}
                     {scope === 'mcp' &&
                       capabilities.mcp_statuses
                         .filter((status) => `mcp:${status.id}` === item.key && status.status !== 'loaded')
@@ -303,40 +308,46 @@ export default function CapabilityPicker({
                       const key = `${kind}:${item.capability?.key}`;
                       return (
                         <div key={key} className={`py-6px ${styles.pickerRow}`}>
-                          {session ? (
-                            <Checkbox
-                              checked={(append && savedKeys.includes(key)) || selected.includes(key)}
-                              disabled={!supported || busy || saving || (append && savedKeys.includes(key))}
-                              onChange={(checked) =>
-                                setSelected((prev) =>
-                                  checked ? [...prev, key] : prev.filter((value) => value !== key)
-                                )
-                              }
-                            >
-                              <span className={styles.pickerName}>
-                                {kind === 'skill' ? <Lightning size={15} /> : <Shield size={15} />}
+                          <CapabilityDescription
+                            description={item.description}
+                            disabled={
+                              session ? !supported || busy || saving || (append && savedKeys.includes(key)) : !supported
+                            }
+                          >
+                            {session ? (
+                              <Checkbox
+                                checked={(append && savedKeys.includes(key)) || selected.includes(key)}
+                                disabled={!supported || busy || saving || (append && savedKeys.includes(key))}
+                                onChange={(checked) =>
+                                  setSelected((prev) =>
+                                    checked ? [...prev, key] : prev.filter((value) => value !== key)
+                                  )
+                                }
+                              >
+                                <span className={styles.pickerName}>
+                                  {kind === 'skill' ? <Lightning size={15} /> : <Shield size={15} />}
+                                  {item.name}
+                                </span>
+                              </Checkbox>
+                            ) : (
+                              <Button
+                                disabled={!supported}
+                                type='text'
+                                onClick={() => {
+                                  onSelect(item);
+                                  onClose();
+                                }}
+                              >
                                 {item.name}
-                              </span>
-                            </Checkbox>
-                          ) : (
-                            <Button
-                              disabled={!supported}
-                              type='text'
-                              onClick={() => {
-                                onSelect(item);
-                                onClose();
-                              }}
-                            >
-                              {item.name}
-                              {item.capability?.temporary ? ` · ${t('conversation.capabilities.temporary')}` : ''}
-                            </Button>
-                          )}
+                                {item.capability?.temporary ? ` · ${t('conversation.capabilities.temporary')}` : ''}
+                              </Button>
+                            )}
+                          </CapabilityDescription>
                           {append && savedKeys.includes(key) && (
                             <div className='text-12px text-t-secondary'>
                               {t('conversation.capabilities.alreadyAdded')}
                             </div>
                           )}
-                          <div className='text-12px text-t-secondary px-4px'>{item.description}</div>
                           {kind === 'mcp' &&
                             capabilities.mcp_statuses
                               .filter((status) => status.id === item.capability?.key && status.status !== 'loaded')

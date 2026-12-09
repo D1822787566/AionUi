@@ -83,3 +83,13 @@
 .pickerRow :global(.arco-checkbox-disabled .arco-checkbox-text) {
   color: var(--text-primary);
 }
+.descriptionTarget {
+  display: block;
+  min-width: 0;
+}
+.descriptionText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: min(320px, calc(100vh - 64px));
+  overflow: auto;
+}

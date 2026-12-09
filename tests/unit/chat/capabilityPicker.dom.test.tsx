@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Menu } from '@arco-design/web-react';
+import { ConfigProvider, Menu } from '@arco-design/web-react';
 import type { ConversationCapabilities } from '@/common/adapter/ipcBridge';
 import type { SlashCommandItem } from '@/common/chat/slash/types';
 import CapabilityPicker from '@/renderer/components/chat/SendBox/CapabilityPicker';
@@ -51,6 +51,104 @@ beforeEach(() => {
 });
 
 describe('direct conversation capability checkboxes', () => {
+  it('escapes the new-conversation popup container so descriptions can flip beside the item', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    try {
+      render(
+        <ConfigProvider getPopupContainer={() => host}>
+          <Menu>
+            <CapabilityPicker
+              scope='skill'
+              inline
+              conversationId='conversation'
+              capabilities={state}
+              commands={commands}
+              onClose={vi.fn()}
+              onSaved={vi.fn()}
+              onSelect={vi.fn()}
+            />
+          </Menu>
+        </ConfigProvider>
+      );
+      fireEvent.focus(screen.getByRole('checkbox', { name: 'existing' }));
+      const popup = await screen.findByRole('tooltip');
+      expect(document.body).toContainElement(popup);
+      expect(host).not.toContainElement(popup);
+    } finally {
+      host.remove();
+    }
+  });
+  it('keeps descriptions out of the list and reveals the full description on hover without saving', async () => {
+    setup();
+    expect(screen.queryByText('existing description')).not.toBeInTheDocument();
+    fireEvent.mouseEnter(checkbox('existing').closest('[data-capability-description]')!);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('existing description');
+    expect(update).not.toHaveBeenCalled();
+  });
+  it('shows a description on keyboard focus even when a busy task disables the checkbox', async () => {
+    setup({ busy: true });
+    const target = checkbox('existing').closest('[data-capability-description]')!;
+    expect(checkbox('existing')).toBeDisabled();
+    expect(target).toHaveAttribute('tabindex', '0');
+    fireEvent.focus(target);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('existing description');
+    expect(update).not.toHaveBeenCalled();
+  });
+  it('shows the MCP description on keyboard focus without hiding its failure reason', async () => {
+    setup({
+      scope: 'mcp',
+      capabilities: {
+        ...state,
+        mcp_statuses: [{ id: 'old-mcp', name: 'old-server', status: 'failed', reason: 'connection failed' }],
+      },
+      commands: [
+        {
+          name: 'old-server',
+          description: 'MCP full description',
+          kind: 'template',
+          source: 'mcp',
+          capability: { kind: 'mcp', key: 'old-mcp' },
+        },
+      ],
+    });
+    expect(screen.getByText(/connection failed/)).toBeVisible();
+    expect(screen.queryByText('MCP full description')).not.toBeInTheDocument();
+    fireEvent.focus(checkbox('old-server'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('MCP full description');
+  });
+  it('keeps the missing-catalog reason visible without hovering', () => {
+    setup();
+    expect(screen.getByText('conversation.capabilities.notInCatalog')).toBeVisible();
+  });
+  it('does not display an empty description popup', async () => {
+    setup({ commands: [{ ...commands[0], description: '' }] });
+    fireEvent.mouseEnter(checkbox('existing').closest('[data-capability-description]')!);
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+  it('matches hidden descriptions when searching a long capability list', () => {
+    setup({
+      commands: [
+        ...commands,
+        ...Array.from({ length: 10 }, (_, i) => ({
+          ...commands[1],
+          name: `other-${i}`,
+          capability: { kind: 'skill' as const, key: `other-${i}` },
+        })),
+      ],
+    });
+    fireEvent.change(screen.getByTestId('conversation-skill-search'), { target: { value: 'existing description' } });
+    expect(checkbox('existing')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'new' })).not.toBeInTheDocument();
+    expect(screen.queryByText('existing description')).not.toBeInTheDocument();
+  });
+  it('uses the same compact description rule in the legacy editor', async () => {
+    setup({ scope: 'session' });
+    expect(screen.queryByText('existing description')).not.toBeInTheDocument();
+    fireEvent.focus(checkbox('existing'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('existing description');
+  });
   it('has no batch footer, separate remove button, or duplicate saved-status label', () => {
     setup();
     expect(screen.queryByRole('button', { name: 'conversation.capabilities.addSelected' })).not.toBeInTheDocument();

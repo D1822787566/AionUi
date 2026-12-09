@@ -9,6 +9,7 @@ import type { IMcpServer, IProvider, TProviderWithModel } from '@/common/config/
 import AgentModeSelector from '@/renderer/components/agent/AgentModeSelector';
 import { DROPDOWN_SEARCH_THRESHOLD } from '@/renderer/components/agent/runtimeSelectorOptions';
 import CapabilityMenuList from '@/renderer/components/chat/SendBox/Capabilities/CapabilityMenuList';
+import CapabilityDescription from '@/renderer/components/chat/SendBox/Capabilities/CapabilityDescription';
 import MobileActionSheet from '@/renderer/components/chat/MobileActionSheet';
 import type {
   MobileActionSheetEntry,
@@ -177,11 +178,11 @@ const GuidActionRow: React.FC<GuidActionRowProps> = ({
 
   const skillKeyword = skillQuery.trim().toLowerCase();
   const filteredSkills = skillKeyword
-    ? allSkills.filter((skill) => skill.name.toLowerCase().includes(skillKeyword))
+    ? allSkills.filter((skill) => `${skill.name} ${skill.description}`.toLowerCase().includes(skillKeyword))
     : allSkills;
   const mcpKeyword = mcpQuery.trim().toLowerCase();
   const filteredMcpServers = mcpKeyword
-    ? mcpServers.filter((server) => server.name.toLowerCase().includes(mcpKeyword))
+    ? mcpServers.filter((server) => `${server.name} ${server.description ?? ''}`.toLowerCase().includes(mcpKeyword))
     : mcpServers;
   const showSkillSearch = allSkills.length > DROPDOWN_SEARCH_THRESHOLD;
   const showMcpSearch = mcpServers.length > DROPDOWN_SEARCH_THRESHOLD;
@@ -475,13 +476,15 @@ const GuidActionRow: React.FC<GuidActionRowProps> = ({
                   onToggleSkill(skill.name, skill.isAuto);
                 }}
               >
-                <Checkbox
-                  checked={isSkillChecked(skill)}
-                  onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                  onChange={() => onToggleSkill(skill.name, skill.isAuto)}
-                >
-                  <span className='text-13px'>{skill.name}</span>
-                </Checkbox>
+                <CapabilityDescription description={skill.description}>
+                  <Checkbox
+                    checked={isSkillChecked(skill)}
+                    onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                    onChange={() => onToggleSkill(skill.name, skill.isAuto)}
+                  >
+                    <span className='text-13px'>{skill.name}</span>
+                  </Checkbox>
+                </CapabilityDescription>
               </Menu.Item>
             ))}
           </CapabilityMenuList>
@@ -517,16 +520,18 @@ const GuidActionRow: React.FC<GuidActionRowProps> = ({
                   onToggleMcpServer(server.id);
                 }}
               >
-                <Checkbox
-                  checked={selectedMcpServerIds.includes(server.id)}
-                  onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                  onChange={() => onToggleMcpServer(server.id)}
-                >
-                  <span className='text-13px'>
-                    {server.name}
-                    {server.tools?.length ? ` (${server.tools.length} ${t('mcp.tools')})` : ''}
-                  </span>
-                </Checkbox>
+                <CapabilityDescription description={server.description}>
+                  <Checkbox
+                    checked={selectedMcpServerIds.includes(server.id)}
+                    onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                    onChange={() => onToggleMcpServer(server.id)}
+                  >
+                    <span className='text-13px'>
+                      {server.name}
+                      {server.tools?.length ? ` (${server.tools.length} ${t('mcp.tools')})` : ''}
+                    </span>
+                  </Checkbox>
+                </CapabilityDescription>
               </Menu.Item>
             ))}
           </CapabilityMenuList>
