@@ -9,13 +9,14 @@
   background: var(--color-fill-2);
   color: var(--text-primary);
   font: inherit;
-  line-height: 18px;
+  line-height: 20px;
   vertical-align: baseline;
 }
 .name {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   min-width: 0;
+  line-height: 20px;
 }
 .token > :global(.i-icon) {
   display: inline-flex;
@@ -28,6 +29,12 @@
   height: 16px;
   padding: 0;
   color: var(--text-secondary);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.token:hover .remove,
+.token:focus-within .remove {
+  opacity: 1;
 }
 .history:global(.arco-btn) {
   display: inline;
