@@ -23,7 +23,7 @@ export function CapabilityToken({ mention, onRemove }: { mention: CapabilityMent
   const icon = mention.kind === 'skill' ? <Lightning size={14} aria-hidden /> : <Shield size={14} aria-hidden />;
   return (
     <span
-      className={styles.token}
+      className={`${styles.token} ${onRemove ? styles.removable : ''}`}
       data-capability-kind={mention.kind}
       role='group'
       aria-label={`${mention.kind === 'skill' ? 'Skill' : 'MCP'} · ${mention.name}`}

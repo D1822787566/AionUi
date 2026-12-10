@@ -4,6 +4,8 @@
   gap: 4px;
   max-width: 100%;
   padding: 0 4px;
+  position: relative;
+  transition: padding-right 120ms ease;
   border: 1px solid var(--color-border-2);
   border-radius: 5px;
   background: var(--color-fill-2);
@@ -24,17 +26,36 @@
   color: var(--primary);
 }
 .remove:global(.arco-btn) {
+  position: absolute;
+  top: 50%;
+  right: 2px;
   width: 16px;
   min-width: 16px;
   height: 16px;
   padding: 0;
   color: var(--text-secondary);
   opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
   transition: opacity 120ms ease;
+}
+.removable:hover,
+.removable:focus-within {
+  padding-right: 20px;
 }
 .token:hover .remove,
 .token:focus-within .remove {
   opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .removable {
+    padding-right: 20px;
+  }
+  .remove {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 .history:global(.arco-btn) {
   display: inline;
