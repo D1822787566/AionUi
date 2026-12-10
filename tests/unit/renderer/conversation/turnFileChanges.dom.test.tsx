@@ -77,6 +77,15 @@ describe('turn file changes', () => {
     expect(launch.mock.calls.at(-1)![0]).not.toHaveProperty('relativePath');
     expect(screen.getByText('dir3/same.txt')).toBeVisible();
   });
+  it('keeps file paths and current-file actions free of Arco text-button fill', () => {
+    diff.mockResolvedValue({ diff_state: 'available', patch: 'SAVED_PATCH' });
+    render(<TurnChanges summary={summary()} />);
+    const path = screen.getAllByTestId('turn-file-path')[0];
+    expect(path.tagName).toBe('BUTTON');
+    expect(path).toHaveAttribute('type', 'button');
+    expect(path).toHaveAttribute('title', 'dir0/same.txt');
+    expect(path).not.toHaveClass('arco-btn');
+  });
   it('retries a failed history read without invoking a writing tool or losing selected file', async () => {
     diff.mockRejectedValueOnce(new Error('storage')).mockResolvedValueOnce({ diff_state: 'conflict', patch: null });
     render(<TurnChanges summary={summary()} />);

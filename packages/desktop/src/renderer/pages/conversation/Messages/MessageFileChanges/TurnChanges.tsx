@@ -6,6 +6,7 @@ import { Alert, Button, Spin } from '@arco-design/web-react';
 import { FileCode, Down, Right } from '@icon-park/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import styles from './TurnChanges.module.css';
 
 /** One terminal result per server turn. Diff content is immutable server history. */
 export default function TurnChanges({ summary }: { summary: TurnFileChanges }) {
@@ -90,14 +91,20 @@ export default function TurnChanges({ summary }: { summary: TurnFileChanges }) {
         <Alert className='mt-8px' type='warning' content={t('conversation.fileChanges.partial')} />
       )}
       {(expanded ? files : files.slice(0, 3)).map((file) => (
-        <div key={file.file_id} className='flex items-center min-w-0 gap-8px mt-4px'>
-          <Button type='text' className='min-w-0 flex-1 text-left!' title={file.path} onClick={() => void view(file)}>
-            <span className='truncate block'>{file.path}</span>
-          </Button>
-          <span>
+        <div key={file.file_id} className={styles.fileRow}>
+          <button
+            type='button'
+            className={styles.pathButton}
+            data-testid='turn-file-path'
+            title={file.path}
+            onClick={() => void view(file)}
+          >
+            <span className={styles.path}>{file.path}</span>
+          </button>
+          <span className={styles.changeType}>
             {t(`conversation.fileChanges.types.${file.change_type}` as 'conversation.fileChanges.types.modified')}
           </span>
-          <span className='text-t-secondary'>
+          <span className={styles.stats}>
             {file.added !== null && file.removed !== null ? `+${file.added} −${file.removed}` : reason(file)}
           </span>
         </div>
@@ -116,7 +123,7 @@ export default function TurnChanges({ summary }: { summary: TurnFileChanges }) {
         </Button>
       )}
       {selected && (
-        <div className='mt-8px' aria-live='polite'>
+        <div className='mt-6px' aria-live='polite'>
           {loading ? (
             <Spin />
           ) : failed ? (
@@ -131,30 +138,31 @@ export default function TurnChanges({ summary }: { summary: TurnFileChanges }) {
             />
           ) : (
             diff && (
-              <div>
+              <div className={styles.resultRow}>
                 {diff.diff_state === 'available'
                   ? t('conversation.fileChanges.openedHistory')
                   : selected && reason({ ...selected, diff_state: diff.diff_state })}
+                {selected && (
+                  <button
+                    type='button'
+                    className={styles.actionButton}
+                    onClick={() => {
+                      const info = getFileTypeInfo(selected.path);
+                      const absolute = /^(?:[a-z]:[\\/]|\/)/i.test(selected.path);
+                      void launchPreview({
+                        ...(absolute ? { originalPath: selected.path } : { relativePath: selected.path }),
+                        file_name: selected.path.split(/[\\/]/).pop(),
+                        contentType: info.contentType,
+                        editable: info.editable,
+                        language: info.language,
+                      });
+                    }}
+                  >
+                    {t('conversation.fileChanges.current')}
+                  </button>
+                )}
               </div>
             )
-          )}
-          {selected && (
-            <Button
-              className='mt-12px'
-              onClick={() => {
-                const info = getFileTypeInfo(selected.path);
-                const absolute = /^(?:[a-z]:[\\/]|\/)/i.test(selected.path);
-                void launchPreview({
-                  ...(absolute ? { originalPath: selected.path } : { relativePath: selected.path }),
-                  file_name: selected.path.split(/[\\/]/).pop(),
-                  contentType: info.contentType,
-                  editable: info.editable,
-                  language: info.language,
-                });
-              }}
-            >
-              {t('conversation.fileChanges.current')}
-            </Button>
           )}
           {errorKind && <Alert type='error' content={t('conversation.fileChanges.currentFailed')} />}
         </div>
