@@ -19,6 +19,7 @@
   white-space: pre-wrap;
   min-width: 0;
   line-height: 20px;
+  transform: translateY(-1px);
 }
 .token > :global(.i-icon) {
   display: inline-flex;
@@ -29,11 +30,15 @@
   position: absolute;
   top: 50%;
   right: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   min-width: 16px;
   height: 16px;
   padding: 0;
   color: var(--text-secondary);
+  line-height: 0;
   opacity: 0;
   pointer-events: none;
   transform: translateY(-50%);
