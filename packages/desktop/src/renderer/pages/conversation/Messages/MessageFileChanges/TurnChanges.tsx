@@ -80,9 +80,11 @@ export default function TurnChanges({ summary }: { summary: TurnFileChanges }) {
           {t('conversation.fileChanges.view')}
         </button>
       </div>
-      <div className={styles.phase}>
-        {t(`conversation.fileChanges.phases.${summary.phase}` as 'conversation.fileChanges.phases.completed')}
-      </div>
+      {summary.phase !== 'completed' && (
+        <div className={styles.phase}>
+          {t(`conversation.fileChanges.phases.${summary.phase}` as 'conversation.fileChanges.phases.completed')}
+        </div>
+      )}
       {summary.completeness !== 'complete' && (
         <Alert className='mt-8px' type='warning' content={t('conversation.fileChanges.partial')} />
       )}

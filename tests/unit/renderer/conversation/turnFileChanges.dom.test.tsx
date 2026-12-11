@@ -70,6 +70,7 @@ describe('turn file changes', () => {
     diff.mockResolvedValue({ diff_state: 'available', patch: 'SAVED_PATCH' });
     render(<TurnChanges summary={record} />);
     expect(screen.queryByText('dir3/same.txt')).not.toBeInTheDocument();
+    expect(screen.queryByText('conversation.fileChanges.phases.completed')).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('conversation.fileChanges.view'));
     await waitFor(() =>
       expect(launch).toHaveBeenCalledWith(
