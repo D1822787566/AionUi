@@ -228,17 +228,19 @@ export function renderNode(
       if (sort >= 0)
         rows.sort((a, b) => display(a[sort]).localeCompare(display(b[sort]), undefined, { numeric: true }));
       return (
-        <Table
-          key={key}
-          size='small'
-          pagination={false}
-          scroll={{ x: true }}
-          columns={columns.map((title, i) => ({ title, dataIndex: String(i) }))}
-          data={rows.map((row, i) => ({
-            key: i,
-            ...Object.fromEntries(row.map((cell, j) => [String(j), display(cell)])),
-          }))}
-        />
+        <div key={key} className='column'>
+          {typeof node.title === 'string' && node.title && <Typography.Text bold>{node.title}</Typography.Text>}
+          <Table
+            size='small'
+            pagination={false}
+            scroll={{ x: true }}
+            columns={columns.map((title, i) => ({ title, dataIndex: String(i) }))}
+            data={rows.map((row, i) => ({
+              key: i,
+              ...Object.fromEntries(row.map((cell, j) => [String(j), display(cell)])),
+            }))}
+          />
+        </div>
       );
     }
     case 'input':

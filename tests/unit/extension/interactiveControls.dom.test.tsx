@@ -4,6 +4,85 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { GenuiBlock } from '../../../packages/interactive-answers/src/vendor/GenuiBlock';
 
 afterEach(cleanup);
+it('keeps both table titles and every cell in a mixed answer', () => {
+  const { container } = render(
+    <GenuiBlock
+      spec={{
+        items: [
+          { type: 'stat', label: 'Total', value: '12' },
+          { type: 'chart', kind: 'bars', data: [{ label: 'A', value: 3 }] },
+          { type: 'table', title: '出货状态分布', columns: ['状态', '单数'], rows: [['已出货', 7]] },
+          { type: 'table', title: '退货状态分布', columns: ['状态', '单数'], rows: [['全部退货', 5]] },
+        ],
+      }}
+      stateKey='titled-tables'
+      animateEntrance={false}
+    />
+  );
+  expect([...container.querySelectorAll('.column > .arco-typography')].map((node) => node.textContent)).toEqual([
+    '出货状态分布',
+    '退货状态分布',
+  ]);
+  expect([...container.querySelectorAll('tbody td')].map((node) => node.textContent)).toEqual([
+    '已出货',
+    '7',
+    '全部退货',
+    '5',
+  ]);
+  expect(container.querySelectorAll('.stat, .chart')).toHaveLength(2);
+});
+
+it('renders an untitled legacy table without an empty title', () => {
+  const { container } = render(
+    <GenuiBlock spec={{ items: [{ type: 'table', columns: ['A'], rows: [[0]] }] }} animateEntrance={false} />
+  );
+  expect(container.querySelector('.column > .arco-typography')).toBeNull();
+  expect(container.querySelector('tbody td')?.textContent).toBe('0');
+});
+
+it('renders a table title as literal text rather than HTML', () => {
+  const title = '<img src="https://example.invalid/x" onerror="alert(1)">';
+  const { container } = render(
+    <GenuiBlock spec={{ items: [{ type: 'table', title, columns: ['A'], rows: [] }] }} animateEntrance={false} />
+  );
+  expect(container.querySelector('.column > .arco-typography')?.textContent).toBe(title);
+  expect(container.querySelector('img, script')).toBeNull();
+});
+
+it('keeps local filtering and numeric sorting when a table has a title', () => {
+  const { container } = render(
+    <GenuiBlock
+      spec={{
+        items: [
+          { type: 'input', id: 'query', label: 'Find', inputType: 'text', value: 'Keep' },
+          { type: 'select', id: 'sort', label: 'Sort', options: ['Name', 'Count'], selected: 1 },
+          {
+            type: 'table',
+            title: 'Report',
+            columns: ['Name', 'Count'],
+            rows: [
+              ['Keep B', 10],
+              ['Drop', 1],
+              ['Keep A', 2],
+            ],
+            filter: 'query',
+            sortField: 'sort',
+          },
+        ],
+      }}
+      initialState={{ fields: { query: 'Keep', sort: 'Count' } }}
+      animateEntrance={false}
+    />
+  );
+  expect(container.querySelector('.column > .arco-typography')?.textContent).toBe('Report');
+  expect([...container.querySelectorAll('tbody td')].map((node) => node.textContent)).toEqual([
+    'Keep A',
+    '2',
+    'Keep B',
+    '10',
+  ]);
+});
+
 it('selects an option without a native label forwarding a second click to the hidden input', async () => {
   const onStateChange = vi.fn();
   const { container } = render(

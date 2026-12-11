@@ -746,6 +746,8 @@ export interface GenuiList {
 
 export interface GenuiTable {
   type: 'table';
+  /** Optional plain-text heading; never interpreted as markup. */
+  title?: string;
   columns: string[];
   rows: Array<Array<string | number | GenuiComputedRef | GenuiComputedCell>>;
   /** Per-column cell type; missing = auto (numeric right-align, signed delta). */

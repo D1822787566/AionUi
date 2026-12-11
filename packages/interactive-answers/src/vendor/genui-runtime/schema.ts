@@ -1046,6 +1046,7 @@ const RAW_COMPONENT_SCHEMAS: Readonly<Record<string, ComponentSchema>> = {
     ['columns', 'rows'],
     {
       ...nodeFields,
+      title: 'string',
       columns: 'array',
       rows: 'array',
       types: 'array',

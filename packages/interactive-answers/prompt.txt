@@ -5,7 +5,7 @@ row/col/card: {"type":type,"items":Node[],"title"?:string}; grid also has "cols"
 text: {"type":"text","content":string}; badge uses "label"; divider; spacer has optional height.
 stat: {"type":"stat","label":string,"value":string (use "{{computedId}}" for calculated text)}; progress has label,value (0..100).
 list: {"type":"list","items":string[],"filter"?:fieldId}.
-table: {"type":"table","columns":string[],"rows":(string|number|{"$computed":id})[][],"filter"?:inputId,"sortField"?:selectId}.
+table: {"type":"table","title"?:string,"columns":string[],"rows":(string|number|{"$computed":id})[][],"filter"?:inputId,"sortField"?:selectId}. A table title is optional plain text (at most 4096 UTF-8 bytes); do not use HTML or styling fields.
 chart: {"type":"chart","kind":"bars"|"line"|"donut","data":[{"label":string,"value":number}]}.
 diagram: {"type":"diagram","kind":kind,"title"?:string,"variant"?:"light"|"dark"|"editorial","nodes":DiagramNode[],"edges"?:DiagramEdge[],"zones"?:DiagramZone[]}.
 diagram kinds: architecture, flowchart, sequence, state, er, timeline, gantt, swimlane, quadrant, radar, loop, nested, tree, org-chart, layers, venn, pyramid, bar, line, scatter, high-level, process, medallion, data-flow, dp-integration, dp-security-matrix, it-state.
