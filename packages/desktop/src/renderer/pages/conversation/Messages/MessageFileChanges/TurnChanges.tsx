@@ -68,7 +68,7 @@ export default function TurnChanges({ summary }: { summary: TurnFileChanges }) {
         <FileCode aria-hidden size={16} />
         <strong className={styles.title}>{title}</strong>
         <span className={styles.meta}>
-          {t('conversation.fileChanges.knownText')} <span className={styles.added}>+{summary.added}</span>{' '}
+          <span className={styles.added}>+{summary.added}</span>{' '}
           <span className={styles.removed}>−{summary.removed}</span>
         </span>
         <button

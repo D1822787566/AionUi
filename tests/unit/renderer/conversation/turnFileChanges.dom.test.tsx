@@ -71,6 +71,7 @@ describe('turn file changes', () => {
     render(<TurnChanges summary={record} />);
     expect(screen.queryByText('dir3/same.txt')).not.toBeInTheDocument();
     expect(screen.queryByText('conversation.fileChanges.phases.completed')).not.toBeInTheDocument();
+    expect(screen.queryByText('conversation.fileChanges.knownText')).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('conversation.fileChanges.view'));
     await waitFor(() =>
       expect(launch).toHaveBeenCalledWith(
