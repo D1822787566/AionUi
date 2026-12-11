@@ -1,9 +1,77 @@
+.card {
+  padding: 12px 14px;
+  border: 1px solid var(--border-base);
+  border-radius: 12px;
+  background: var(--bg-1);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.title {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.meta {
+  color: var(--text-secondary);
+}
+
+.viewButton {
+  margin-left: auto;
+  padding: 4px 10px;
+  border: 1px solid var(--border-base);
+  border-radius: 6px;
+  background: var(--bg-2);
+  color: var(--text-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.viewButton:hover:not(:disabled),
+.viewButton:focus-visible:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--bg-3);
+  outline: none;
+}
+
+.viewButton:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.phase {
+  margin-top: 4px;
+  color: var(--text-secondary);
+}
+
+.fileList {
+  margin-top: 8px;
+  border-top: 1px solid var(--border-base);
+}
+
 .fileRow {
   display: flex;
   align-items: center;
   min-width: 0;
   gap: 8px;
-  margin-top: 4px;
+  padding: 9px 0;
+  border-top: 1px solid color-mix(in srgb, var(--border-base) 72%, transparent);
+}
+
+.fileRow:first-child {
+  border-top: 0;
 }
 
 .pathButton {
@@ -12,7 +80,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: rgb(var(--primary-6));
+  color: var(--primary);
   cursor: pointer;
   font: inherit;
   line-height: inherit;
@@ -21,7 +89,7 @@
 }
 
 .pathButton:hover {
-  color: rgb(var(--primary-5));
+  color: var(--primary);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -45,9 +113,52 @@
   white-space: nowrap;
 }
 
+.changeType {
+  color: var(--text-secondary);
+}
+
+.changeType[data-change='added'] {
+  color: var(--success);
+}
+
+.changeType[data-change='removed'] {
+  color: var(--danger);
+}
+
 .stats {
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
+}
+
+.added {
+  color: var(--success);
+}
+
+.removed {
+  color: var(--danger);
+}
+
+.expandButton {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 9px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border-base);
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+}
+
+.expandButton:hover,
+.expandButton:focus-visible {
+  color: var(--primary);
+  outline: none;
 }
 
 .resultRow {
@@ -57,7 +168,7 @@
   column-gap: 12px;
   row-gap: 4px;
   margin-top: 6px;
-  color: var(--bg-6);
+  color: var(--text-secondary);
   font-size: 12px;
 }
 
@@ -65,7 +176,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: rgb(var(--primary-6));
+  color: var(--primary);
   cursor: pointer;
   font: inherit;
   line-height: inherit;

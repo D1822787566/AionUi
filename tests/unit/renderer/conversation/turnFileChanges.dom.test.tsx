@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -85,6 +87,28 @@ describe('turn file changes', () => {
     expect(path).toHaveAttribute('type', 'button');
     expect(path).toHaveAttribute('title', 'dir0/same.txt');
     expect(path).not.toHaveClass('arco-btn');
+  });
+  it('keeps the card border and dark-theme text on explicit theme tokens', () => {
+    const css = readFileSync(
+      path.resolve(
+        'packages/desktop/src/renderer/pages/conversation/Messages/MessageFileChanges/TurnChanges.module.css'
+      ),
+      'utf8'
+    );
+    const block = (selector: string) => css.match(new RegExp(`\\.${selector}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+    expect(block('card')).toContain('border: 1px solid var(--border-base)');
+    expect(block('card')).toContain('background: var(--bg-1)');
+    expect(block('card')).toContain('color: var(--text-primary)');
+    expect(block('title')).toContain('color: var(--text-primary)');
+    expect(block('pathButton')).toContain('color: var(--primary)');
+    expect(block('added')).toContain('color: var(--success)');
+    expect(block('removed')).toContain('color: var(--danger)');
+    const card = render(<TurnChanges summary={summary()} />).container.querySelector(
+      '[data-testid="turn-file-changes"]'
+    );
+    expect(card).not.toHaveClass('border-1');
+    expect(card).not.toHaveClass('text-13px');
+    expect(card?.querySelector('.text-t-secondary')).toBeNull();
   });
   it('retries a failed history read without invoking a writing tool or losing selected file', async () => {
     diff.mockRejectedValueOnce(new Error('storage')).mockResolvedValueOnce({ diff_state: 'conflict', patch: null });

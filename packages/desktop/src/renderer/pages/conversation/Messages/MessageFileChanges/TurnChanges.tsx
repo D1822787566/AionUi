@@ -63,64 +63,69 @@ export default function TurnChanges({ summary }: { summary: TurnFileChanges }) {
   const reason = (file: TurnFileEntry) =>
     t(`conversation.fileChanges.states.${file.diff_state}` as 'conversation.fileChanges.states.incomplete');
   return (
-    <section
-      className='border-1 border-solid border-base rd-12px p-12px text-13px'
-      data-testid='turn-file-changes'
-      data-turn-id={summary.turn_id}
-      aria-label={title}
-    >
-      <div className='flex items-center flex-wrap gap-8px'>
+    <section className={styles.card} data-testid='turn-file-changes' data-turn-id={summary.turn_id} aria-label={title}>
+      <div className={styles.header}>
         <FileCode aria-hidden size={16} />
-        <strong>{title}</strong>
-        <span className='text-t-secondary'>
-          {t('conversation.fileChanges.knownText')} +{summary.added} −{summary.removed}
+        <strong className={styles.title}>{title}</strong>
+        <span className={styles.meta}>
+          {t('conversation.fileChanges.knownText')} <span className={styles.added}>+{summary.added}</span>{' '}
+          <span className={styles.removed}>−{summary.removed}</span>
         </span>
-        <Button
-          type='text'
-          size='mini'
+        <button
+          type='button'
+          className={styles.viewButton}
           disabled={!files.length}
           onClick={() => void view(files.find((file) => file.diff_state === 'available') ?? files[0])}
         >
           {t('conversation.fileChanges.view')}
-        </Button>
+        </button>
       </div>
-      <div className='text-t-secondary mt-4px'>
+      <div className={styles.phase}>
         {t(`conversation.fileChanges.phases.${summary.phase}` as 'conversation.fileChanges.phases.completed')}
       </div>
       {summary.completeness !== 'complete' && (
         <Alert className='mt-8px' type='warning' content={t('conversation.fileChanges.partial')} />
       )}
-      {(expanded ? files : files.slice(0, 3)).map((file) => (
-        <div key={file.file_id} className={styles.fileRow}>
-          <button
-            type='button'
-            className={styles.pathButton}
-            data-testid='turn-file-path'
-            title={file.path}
-            onClick={() => void view(file)}
-          >
-            <span className={styles.path}>{file.path}</span>
-          </button>
-          <span className={styles.changeType}>
-            {t(`conversation.fileChanges.types.${file.change_type}` as 'conversation.fileChanges.types.modified')}
-          </span>
-          <span className={styles.stats}>
-            {file.added !== null && file.removed !== null ? `+${file.added} −${file.removed}` : reason(file)}
-          </span>
-        </div>
-      ))}
+      <div className={styles.fileList}>
+        {(expanded ? files : files.slice(0, 3)).map((file) => (
+          <div key={file.file_id} className={styles.fileRow}>
+            <button
+              type='button'
+              className={styles.pathButton}
+              data-testid='turn-file-path'
+              title={file.path}
+              onClick={() => void view(file)}
+            >
+              <span className={styles.path}>{file.path}</span>
+            </button>
+            <span className={styles.changeType} data-change={file.change_type}>
+              {t(`conversation.fileChanges.types.${file.change_type}` as 'conversation.fileChanges.types.modified')}
+            </span>
+            {file.added !== null && file.removed !== null ? (
+              <span className={styles.stats}>
+                <span className={styles.added}>+{file.added}</span>{' '}
+                <span className={styles.removed}>−{file.removed}</span>
+              </span>
+            ) : (
+              <span className={styles.stats}>{reason(file)}</span>
+            )}
+          </div>
+        ))}
+      </div>
       {files.length > 3 && (
-        <Button
-          type='text'
-          size='mini'
+        <button
+          type='button'
+          className={styles.expandButton}
           aria-expanded={expanded}
-          icon={expanded ? <Down /> : <Right />}
           onClick={() => setExpanded(!expanded)}
         >
-          {t(expanded ? 'conversation.fileChanges.collapse' : 'conversation.fileChanges.expand', {
-            count: files.length,
-          })}
-        </Button>
+          {expanded ? <Down /> : <Right />}
+          <span>
+            {t(expanded ? 'conversation.fileChanges.collapse' : 'conversation.fileChanges.expand', {
+              count: files.length,
+            })}
+          </span>
+        </button>
       )}
       {selected && (
         <div className='mt-6px' aria-live='polite'>
