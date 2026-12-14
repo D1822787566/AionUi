@@ -47,6 +47,52 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+it('renders an automatically corrected block at the same message identity without a user retry', async () => {
+  const corrected = {
+    items: [
+      {
+        type: 'diagram',
+        kind: 'flowchart',
+        title: '出货流程',
+        nodes: [
+          { id: 'create', label: '制单' },
+          { id: 'shipped', label: '已出货' },
+        ],
+        edges: [{ from: 'create', to: 'shipped' }],
+        steps: [{ title: '出货', description: '确认出货', nodes: ['shipped'], edges: [0] }],
+      },
+    ],
+  };
+  calls.block.mockResolvedValueOnce({
+    spec: null,
+    fingerprint: 'invalid',
+    interactive: false,
+    error: 'INTERACTIVE_DATA: invalid JSON',
+  } as never);
+  const view = render(
+    <InteractiveAnswer conversation='repair' message='persisted-message' line={2} raw='{broken}' settled />
+  );
+  await waitFor(() => expect(view.container.textContent).toContain('INTERACTIVE_DATA: invalid JSON'));
+  expect(view.container.querySelector('iframe')).toBeNull();
+  calls.block.mockResolvedValue({ spec: corrected, fingerprint: 'corrected', interactive: true, error: null } as never);
+  view.rerender(
+    <InteractiveAnswer
+      conversation='repair'
+      message='persisted-message'
+      line={2}
+      raw={JSON.stringify(corrected)}
+      settled
+    />
+  );
+  await waitFor(() => expect(view.container.querySelector('iframe')).not.toBeNull());
+  expect(view.container.querySelector('iframe')!.srcdoc).toContain('确认出货');
+  expect(view.container.textContent).not.toContain('INTERACTIVE_DATA: invalid JSON');
+  expect(calls.block.mock.calls).toHaveLength(2);
+  for (const [identity] of calls.block.mock.calls as unknown[][]) {
+    expect(identity).toEqual({ conversation: 'repair', message: 'persisted-message', line: 2 });
+  }
+});
+
 function frameMessage(frame: HTMLIFrameElement, type: string) {
   window.dispatchEvent(
     new MessageEvent('message', {
