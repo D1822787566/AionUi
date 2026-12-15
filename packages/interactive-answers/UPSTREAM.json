@@ -24,5 +24,5 @@
     "i18n/zh.ts": "44a087681a1b85d3fd67573d403036037a6f5457bfc13cacfae0fb2879b13c2e",
     "blocks/state.ts": "3ec6aaff4879f57af45190684bc72fc6e670bdf7aad5d6848449a9bc89e6801f"
   },
-  "adaptation": "Retained GenuiBlock state/computed shell; replaced rendering dispatcher, inline markup, telemetry, storage and CSS with offline host adapters. No DSH runtime or online components. Added the pinned upstream diagram geometry/layout/theme/SVG renderer with Arco token adapters and local-only flowchart narration/playback (OIA-D16/D17); playback steps are AionUi-specific, not an upstream runtime guarantee."
+  "adaptation": "Retained GenuiBlock state/computed shell; replaced rendering dispatcher, inline markup, telemetry, storage and CSS with offline host adapters. No DSH runtime or online components. Added the pinned upstream diagram geometry/layout/theme/SVG renderer with Arco token adapters and local-only flowchart narration/playback (OIA-D16/D17); playback steps are AionUi-specific, not an upstream runtime guarantee. OIA-D27 adds an AionUi-specific compact ER viewer with complete relationships, local field details, validated coordinate/domain layout, obstacle routing and zoom/pan controls."
 }

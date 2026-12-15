@@ -10,18 +10,12 @@ import React, { useId, useState } from 'react';
 import { Button } from '@arco-design/web-react';
 import { t } from '../../i18n/runtime.ts';
 import css from '../../GenuiBlock.module.css';
-import type { GenuiDiagram, GenuiDiagramNode } from '../../spec.ts';
+import type { GenuiDiagram } from '../../spec.ts';
 import { inkAt, type DiagramPalette } from './theme.ts';
+import { EntityRelation } from './EntityRelation';
 
 const truncate = (value: string, max: number): string =>
   value.length > max ? `${value.slice(0, Math.max(1, max - 1))}…` : value;
-
-const fieldLines = (node: GenuiDiagramNode): string[] =>
-  (node.description ?? node.sub ?? '')
-    .split(/[;\n]/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .slice(0, 6);
 
 function Frame({
   node,
@@ -174,95 +168,6 @@ function Sequence({ node, palette, run, onReplay }: Props) {
               <text x={(x(a) + x(b)) / 2} y={y - 6} textAnchor='middle' fill={palette.soft} fontSize={9.5}>
                 {truncate(message.label ?? '', 22)}
               </text>
-            </g>
-          );
-        })}
-      </svg>
-    </Frame>
-  );
-}
-
-function EntityRelation({ node, palette, run, onReplay }: Props) {
-  const uid = useId();
-  const entities = node.nodes.slice(0, 12);
-  const rows = Math.ceil(entities.length / 2);
-  const cardW = 210;
-  const cardH = (entity: GenuiDiagramNode) => 52 + fieldLines(entity).length * 18;
-  const rowGap = 36;
-  const width = 500;
-  const rowTops = [30];
-  for (let r = 0; r < rows; r++)
-    rowTops.push(rowTops[r] + Math.max(...entities.slice(r * 2, r * 2 + 2).map(cardH)) + rowGap);
-  const positions = entities.map((entity, i) => ({
-    entity,
-    x: i % 2 === 0 ? 30 : width - 30 - cardW,
-    y: rowTops[Math.floor(i / 2)],
-  }));
-  const height = rowTops[rows] + 10;
-  const byId = new Map(positions.map((item) => [item.entity.id, item]));
-  return (
-    <Frame node={node} title={node.title} onReplay={onReplay}>
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        role='img'
-        aria-label='entity relationship diagram'
-        style={{ display: 'block', width: '100%', height: 'auto', borderRadius: 10 }}
-      >
-        <Defs uid={`er-${uid}-${run}`} palette={palette} />
-        <rect width={width} height={height} fill={palette.paper} rx={10} />
-        {(node.edges ?? []).slice(0, 12).map((edge, i) => {
-          const from = byId.get(edge.from);
-          const to = byId.get(edge.to);
-          if (!from || !to) return null;
-          const x1 = from.x + cardW;
-          const y1 = from.y + 28;
-          const x2 = to.x;
-          const y2 = to.y + 28;
-          return (
-            <g key={`${run}-e-${i}`} className={css.diagramEdge} style={{ animationDelay: `${180 + i * 320}ms` }}>
-              <path
-                d={`M ${x1} ${y1} C ${x1 + 40} ${y1}, ${x2 - 40} ${y2}, ${x2} ${y2}`}
-                fill='none'
-                stroke={palette.muted}
-                strokeWidth={1.2}
-                markerEnd={`url(#er-${uid}-${run}-arrow)`}
-              />
-              {edge.label && (
-                <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 5} textAnchor='middle' fill={palette.soft} fontSize={9}>
-                  {truncate(edge.label, 14)}
-                </text>
-              )}
-            </g>
-          );
-        })}
-        {positions.map(({ entity, x, y }, i) => {
-          const fields = fieldLines(entity);
-          const h = cardH(entity);
-          return (
-            <g
-              key={`${run}-${entity.id}`}
-              data-node-id={entity.id}
-              role='button'
-              tabIndex={0}
-              aria-label={entity.label}
-              className={css.diagramNodeEnter}
-              style={{ animationDelay: `${i * 320}ms` }}
-            >
-              <rect x={x} y={y} width={cardW} height={h} rx={7} fill={palette.paper2} stroke={palette.muted} />
-              <rect x={x} y={y} width={cardW} height={26} rx={7} fill={inkAt(palette.ink, 0.05)} />
-              <text x={x + 10} y={y + 17} fill={palette.ink} fontSize={11.5} fontWeight={600}>
-                {truncate(entity.label, 24)}
-              </text>
-              {fields.map((field, j) => (
-                <text key={j} x={x + 10} y={y + 42 + j * 18} fill={palette.muted} fontSize={9.5}>
-                  {truncate(field, 34)}
-                </text>
-              ))}
-              {fields.length === 0 && (
-                <text x={x + 10} y={y + 42} fill={palette.soft} fontSize={9.5}>
-                  {truncate(entity.sub ?? entity.description ?? '', 34)}
-                </text>
-              )}
             </g>
           );
         })}
