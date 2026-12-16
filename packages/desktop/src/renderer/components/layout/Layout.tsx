@@ -22,7 +22,10 @@ import {
   setCurrentConversation,
   useCurrentConversation,
 } from '@renderer/pages/conversation/explorer/currentConversationStore';
-import { subagents, useSubagents } from '@/renderer/pages/conversation/components/ChatLayout/SubagentExecution/store';
+import {
+  subagents,
+  useSubagentPanelOpen,
+} from '@/renderer/pages/conversation/components/ChatLayout/SubagentExecution/store';
 import SubagentPanel from '@/renderer/pages/conversation/components/ChatLayout/SubagentExecution/Panel';
 import { useNarrowPanel } from '@/renderer/pages/conversation/components/ChatLayout/SubagentExecution/presentation';
 import { useContainerWidth } from '@renderer/pages/conversation/hooks/useContainerWidth';
@@ -187,8 +190,7 @@ const Layout: React.FC<{
   // their reserve. Active only when a project is bound and on desktop.
   const currentProject = useCurrentProject();
   const activeConversation = useCurrentConversation();
-  const subagentState = useSubagents();
-  const subagentOpen = Boolean(subagentState.selected && subagentState.conversationId === activeConversation);
+  const subagentOpen = useSubagentPanelOpen(activeConversation);
   const subagentNarrow = useNarrowPanel();
   useEffect(() => {
     subagents.activate(activeConversation);

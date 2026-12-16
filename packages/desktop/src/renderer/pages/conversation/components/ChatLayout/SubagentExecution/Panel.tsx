@@ -2,9 +2,12 @@ import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Spin } from '@arco-design/web-react';
 import { Branch, Check, CloseSmall, Down, Info, Left, Right, ApplicationTwo } from '@icon-park/react';
 import { useTranslation } from 'react-i18next';
+import type { SubagentEntry } from '@/common/types/platform/subagentTypes';
 import { subagents, useSubagents } from './store';
 import { elapsed, StatusIcon, useClock, useNarrowPanel, SubagentMarkdown, stepTime, toolSummary } from './presentation';
 import styles from './SubagentExecution.module.css';
+
+const NO_ENTRIES: SubagentEntry[] = [];
 
 /** The sole detail region. All controls only change viewing state. */
 export default function SubagentPanel({ forceOverlay = false }: { forceOverlay?: boolean }) {
@@ -18,7 +21,7 @@ function Detail({ forceOverlay }: { forceOverlay: boolean }) {
   const state = useSubagents();
   const run = state.runs[state.selected!];
   const id = run.child_run_id;
-  const entries = state.entries[id] ?? [];
+  const entries = state.entries[id] ?? NO_ENTRIES;
   const siblings = Object.values(state.runs)
     .filter(
       (item) =>
@@ -38,7 +41,7 @@ function Detail({ forceOverlay }: { forceOverlay: boolean }) {
   const panel = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
-  const previous = useRef({ id, seq: run.seq });
+  const previous = useRef<string | null>(null);
   const following = useRef(true);
   const [follow, setFollow] = useState(true);
   const incomplete = run.incomplete || state.gaps[id] || state.error;
@@ -53,10 +56,10 @@ function Detail({ forceOverlay }: { forceOverlay: boolean }) {
     title.current?.focus({ preventScroll: true });
   }, [id]);
   useLayoutEffect(() => {
-    if (previous.current.id === id && previous.current.seq < run.seq && following.current && scroller.current)
+    if (previous.current === id && following.current && scroller.current)
       scroller.current.scrollTop = scroller.current.scrollHeight;
-    previous.current = { id, seq: run.seq };
-  }, [entries, run.seq]);
+    previous.current = id;
+  }, [id, entries, run.seq, run.result]);
   const switchTo = (next: number) => {
     if (siblings[next]) subagents.open(siblings[next]);
   };
@@ -111,10 +114,22 @@ function Detail({ forceOverlay }: { forceOverlay: boolean }) {
       <div
         ref={scroller}
         className={styles.panelScroll}
+        data-subagent-scroll
         tabIndex={0}
-        onWheel={markReading}
+        onWheel={(event) => {
+          if (event.deltaY < 0 && !(event.target as HTMLElement).closest('pre')) markReading();
+        }}
         onTouchStart={markReading}
-        onPointerDown={markReading}
+        onPointerDown={(event) => {
+          if (event.target === event.currentTarget) markReading();
+        }}
+        onScroll={(event) => {
+          if (event.target !== event.currentTarget) return;
+          const element = event.currentTarget;
+          const atBottom = element.scrollHeight - element.scrollTop - element.clientHeight <= 32;
+          following.current = atBottom;
+          setFollow(atBottom);
+        }}
         onKeyDown={(event) => {
           if (['ArrowUp', 'PageUp', 'Home', 'Tab'].includes(event.key)) markReading();
         }}
@@ -277,24 +292,6 @@ function Detail({ forceOverlay }: { forceOverlay: boolean }) {
               </div>
             );
           })}
-          {run.status === 'running' && (
-            <Button
-              type='outline'
-              size='mini'
-              className={styles.follow}
-              onClick={() => {
-                following.current = true;
-                setFollow(true);
-                scroller.current?.scrollTo({
-                  top: scroller.current.scrollHeight,
-                  behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-                });
-              }}
-            >
-              <Down size={12} strokeWidth={3.2} fill='currentColor' />
-              {t(follow ? 'conversation.subagent.following' : 'conversation.subagent.followLatest')}
-            </Button>
-          )}
         </section>
         <section className={styles.result}>
           <h2>
@@ -333,6 +330,24 @@ function Detail({ forceOverlay }: { forceOverlay: boolean }) {
         </section>
       </div>
       <footer className={styles.footer}>
+        {run.seq > 0 && (
+          <div className={styles.followControls}>
+            <Button
+              type='outline'
+              size='mini'
+              className={styles.follow}
+              aria-pressed={follow}
+              onClick={() => {
+                following.current = true;
+                setFollow(true);
+                if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
+              }}
+            >
+              <Down size={12} strokeWidth={3.2} fill='currentColor' />
+              {t(follow ? 'conversation.subagent.following' : 'conversation.subagent.followLatest')}
+            </Button>
+          </div>
+        )}
         <Info size={13} strokeWidth={3.2} fill='currentColor' />
         <span>{t('conversation.subagent.readOnly')}</span>
       </footer>

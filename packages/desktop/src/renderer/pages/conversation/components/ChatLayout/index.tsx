@@ -24,7 +24,7 @@ import { Layout as ArcoLayout } from '@arco-design/web-react';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './chat-layout.css';
-import { useSubagents } from './SubagentExecution/store';
+import { useSubagentPanelOpen } from './SubagentExecution/store';
 
 // headerExtra allows injecting custom actions (e.g., model picker) into the header's right area
 const ChatLayout: React.FC<{
@@ -70,8 +70,7 @@ const ChatLayout: React.FC<{
   const layout = useLayoutContext();
   const isDesktop = !layout?.isMobile;
   const isMobile = Boolean(layout?.isMobile);
-  const subagentState = useSubagents();
-  const subagentOpen = Boolean(subagentState.selected && subagentState.conversationId === conversation_id);
+  const subagentOpen = useSubagentPanelOpen(conversation_id);
 
   // Preview panel state
   const { isOpen: isPreviewOpenRaw, isMaximized } = usePreviewContext();

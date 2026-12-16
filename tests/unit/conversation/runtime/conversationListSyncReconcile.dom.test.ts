@@ -15,6 +15,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+const stream = vi.hoisted(() => ({ receive: (_event: unknown) => {} }));
+
 vi.mock('@/common', () => ({
   ipcBridge: {
     database: {
@@ -22,7 +24,12 @@ vi.mock('@/common', () => ({
     },
     conversation: {
       listChanged: { on: () => () => {} },
-      responseStream: { on: () => () => {} },
+      responseStream: {
+        on: (handler: (event: unknown) => void) => {
+          stream.receive = handler;
+          return () => {};
+        },
+      },
       turnCompleted: { on: () => () => {} },
       confirmation: { remove: { on: () => () => {} } },
     },
@@ -40,6 +47,19 @@ import {
 } from '@/renderer/pages/conversation/GroupedHistory/hooks/useConversationListSync';
 
 describe('reconcileGeneratingFromRuntime', () => {
+  it('updates two background sessions independently through child output and parent completion', () => {
+    const { result } = renderHook(() => useConversationListSync());
+    act(() => {
+      for (const conversation_id of ['child-session-a', 'child-session-b']) {
+        stream.receive({ type: 'subagent', conversation_id, turn_id: 't', data: { run: { status: 'completed' } } });
+      }
+    });
+    expect(['child-session-a', 'child-session-b'].map(result.current.isConversationGenerating)).toEqual([true, true]);
+    act(() => stream.receive({ type: 'finish', conversation_id: 'child-session-a', turn_id: 't', data: {} }));
+    expect(['child-session-a', 'child-session-b'].map(result.current.isConversationGenerating)).toEqual([false, true]);
+    act(() => stream.receive({ type: 'subagent', conversation_id: 'child-session-a', turn_id: 't', data: {} }));
+    expect(result.current.isConversationGenerating('child-session-a')).toBe(false);
+  });
   // Each test uses a distinct conversation id (conv-a/b/c/d) since the store
   // backing this hook is module-level and persists across tests in this file.
 

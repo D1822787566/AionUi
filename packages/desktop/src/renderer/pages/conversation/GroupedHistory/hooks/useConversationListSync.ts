@@ -28,6 +28,8 @@ const isGeneratingStreamMessage = (type: string): boolean => {
     // stretch were `tool_call`. Without this, long tool runs on direct-CLI
     // backends can leave the sidebar spinner dark for the whole stretch.
     type === 'tool_call' ||
+    // Child execution is activity in the parent turn, including background sessions.
+    type === 'subagent' ||
     type === 'acp_tool_call' ||
     type === 'acp_permission' ||
     type === 'permission' ||
@@ -649,6 +651,8 @@ const initializeConversationListSyncStore = () => {
     }
 
     if (isTerminalStreamMessage(message)) {
+      // Guard immediately; turnCompleted arrives separately and may be delayed.
+      markCompleted(conversation_id, message.turn_id);
       const key = completionTurnKey(conversation_id, message.turn_id);
       if (message.type !== 'finish') {
         unsuccessfulTurns.add(key);

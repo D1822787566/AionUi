@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { ipcBridge } from '@/common';
 import type { SubagentEntry, SubagentRun, SubagentUpdate } from '@/common/types/platform/subagentTypes';
 
@@ -216,6 +216,15 @@ export class SubagentStore {
 export const subagents = new SubagentStore(ipcBridge.conversation);
 export const useSubagents = () =>
   useSyncExternalStore(subagents.subscribe, subagents.getSnapshot, subagents.getSnapshot);
+
+/** Layout hosts only need visibility, never the high-frequency execution payload. */
+export function useSubagentPanelOpen(conversationId: string | null | undefined) {
+  const getOpen = useCallback(() => {
+    const state = subagents.getSnapshot();
+    return Boolean(state.selected && state.conversationId === conversationId);
+  }, [conversationId]);
+  return useSyncExternalStore(subagents.subscribe, getOpen, getOpen);
+}
 
 export function legacyTasks(conversationId: string, parentCallId: string, input?: string): SubagentRun[] {
   try {

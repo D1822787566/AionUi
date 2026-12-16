@@ -5,13 +5,13 @@ import styles from './SubagentExecution.module.css';
 import ReactMarkdown from 'react-markdown';
 import { MARKDOWN_REMARK_PLUGINS } from '@/renderer/components/Markdown/markdownComponents';
 
-export function SubagentMarkdown({ children }: { children: string }) {
+export const SubagentMarkdown = React.memo(function SubagentMarkdown({ children }: { children: string }) {
   return (
     <ReactMarkdown skipHtml remarkPlugins={MARKDOWN_REMARK_PLUGINS}>
       {children}
     </ReactMarkdown>
   );
-}
+});
 export function toolSummary(input: string | null) {
   if (!input) return '';
   try {

@@ -11,6 +11,13 @@ import {
 } from '@/renderer/pages/conversation/GroupedHistory/hooks/useConversationListSync';
 
 describe('getSidebarStreamGuardDecision', () => {
+  it('recognizes child execution without letting late child frames reopen a completed turn', () => {
+    expect(getSidebarStreamGuardDecision({ type: 'subagent', completed: false }).markGenerating).toBe(true);
+    expect(
+      getSidebarStreamGuardDecision({ type: 'subagent', completed: true, completedTurnId: 't', streamTurnId: 't' })
+        .lateIgnored
+    ).toBe(true);
+  });
   it('marks normal generating stream messages', () => {
     expect(getSidebarStreamGuardDecision({ type: 'content', completed: false })).toEqual({
       markGenerating: true,
