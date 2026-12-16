@@ -935,6 +935,8 @@ export const useMessageLstCache = (key: string) => {
   const list = useMessageList();
   const setLoading = useUpdateMessageListLoading();
   const setPagination = useUpdateMessagePaginationState();
+  const activeKeyRef = useRef(key);
+  activeKeyRef.current = key;
   // Mirrors the current list into a ref so the turnCompleted handler below
   // can inspect it synchronously without re-subscribing to the WS event on
   // every list change (useState's functional updater runs asynchronously,
@@ -948,6 +950,7 @@ export const useMessageLstCache = (key: string) => {
       limit: DEFAULT_MESSAGE_PAGE_LIMIT,
       contentMode: 'compact',
     });
+    if (activeKeyRef.current !== key) return [];
     const messages = result?.items?.map(normalizeDbMessage);
     if (messages && Array.isArray(messages)) {
       update((currentList) => mergeLoadedPageWithCurrent(key, messages, currentList));
@@ -982,6 +985,17 @@ export const useMessageLstCache = (key: string) => {
       cancelled = true;
     };
   }, [key, loadMessages, setLoading, setPagination]);
+
+  useEffect(() => {
+    if (!key) return;
+    // A reconnect restores future frames, but it cannot replay the text and
+    // tool transitions missed while the shared socket was unavailable.
+    return ipcBridge.conversation.realtimeReconnected.on(() => {
+      void loadMessages().catch((error) => {
+        console.error('[useMessageLstCache] Failed to restore messages after realtime reconnect:', error);
+      });
+    });
+  }, [key, loadMessages]);
 
   useEffect(() => {
     if (!key) {

@@ -34,6 +34,9 @@ vi.mock('@/common', () => ({
       capabilitiesChanged: {
         on: vi.fn().mockReturnValue(() => {}),
       },
+      realtimeReconnected: {
+        on: vi.fn().mockReturnValue(() => {}),
+      },
     },
     database: {
       getConversationMessages: {
@@ -147,11 +150,127 @@ async function flushMessageQueue(): Promise<void> {
 describe('message merging', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.mocked(ipcBridge.database.getConversationMessages.invoke).mockReset();
+    vi.mocked(ipcBridge.conversation.realtimeReconnected.on)
+      .mockReset()
+      .mockReturnValue(() => {});
   });
 
   afterEach(() => {
     vi.clearAllTimers();
     vi.useRealTimers();
+  });
+
+  it('restores missed assistant text and actual tool status after the shared socket reconnects', async () => {
+    const tool = createToolCallMessage('tool-gap');
+    const page = (items: Array<IMessageText | IMessageAcpToolCall>) => ({
+      items,
+      oldest_cursor: null,
+      newest_cursor: null,
+      has_more_before: false,
+      has_more_after: false,
+    });
+    const invoke = vi.mocked(ipcBridge.database.getConversationMessages.invoke);
+    invoke
+      .mockResolvedValueOnce(
+        page([
+          createTextMessage('answer', 'before'),
+          { ...tool, content: { ...tool.content, update: { ...tool.content.update, status: 'in_progress' } } },
+        ])
+      )
+      .mockResolvedValueOnce(page([createTextMessage('answer', 'before + missed output'), tool]));
+    let reconnect!: (event: { timestamp: number }) => void;
+    vi.mocked(ipcBridge.conversation.realtimeReconnected.on).mockImplementation((callback) => {
+      reconnect = callback;
+      return () => {};
+    });
+    const { result } = renderHook(
+      () => {
+        useMessageLstCache(CONVERSATION_ID);
+        return useMessageList();
+      },
+      { wrapper: CacheWrapper }
+    );
+    await act(async () => {});
+    await act(async () => reconnect({ timestamp: Date.now() }));
+    expect((result.current[0] as IMessageText).content.content).toBe('before + missed output');
+    expect((result.current[1] as IMessageAcpToolCall).content.update.status).toBe('completed');
+    expect(result.current).toHaveLength(2);
+  });
+
+  it('ignores a reconnect history response after switching to a different conversation', async () => {
+    const page = (items: IMessageText[]) => ({
+      items,
+      oldest_cursor: null,
+      newest_cursor: null,
+      has_more_before: false,
+      has_more_after: false,
+    });
+    let resolveOld!: (value: ReturnType<typeof page>) => void;
+    const invoke = vi.mocked(ipcBridge.database.getConversationMessages.invoke);
+    invoke
+      .mockResolvedValueOnce(page([]))
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveOld = resolve;
+        })
+      )
+      .mockResolvedValueOnce(
+        page([{ ...createTextMessage('other-answer', 'other conversation'), conversation_id: 'other' }])
+      );
+    let reconnect!: (event: { timestamp: number }) => void;
+    vi.mocked(ipcBridge.conversation.realtimeReconnected.on).mockImplementation((callback) => {
+      reconnect = callback;
+      return () => {};
+    });
+    const { result, rerender } = renderHook(
+      ({ id }) => {
+        useMessageLstCache(id);
+        return useMessageList();
+      },
+      { initialProps: { id: CONVERSATION_ID }, wrapper: CacheWrapper }
+    );
+    await act(async () => {});
+    act(() => reconnect({ timestamp: Date.now() }));
+    rerender({ id: 'other' });
+    await act(async () => {});
+    await act(async () => resolveOld(page([createTextMessage('old-answer', 'late old response')])));
+    expect(result.current.map((item) => item.conversation_id)).toEqual(['other']);
+    expect((result.current[0] as IMessageText).content.content).toBe('other conversation');
+  });
+
+  it('keeps the current transcript when reconnect recovery fails and can retry on the next reconnect', async () => {
+    const page = (text: string) => ({
+      items: [createTextMessage('answer', text)],
+      oldest_cursor: null,
+      newest_cursor: null,
+      has_more_before: false,
+      has_more_after: false,
+    });
+    const invoke = vi.mocked(ipcBridge.database.getConversationMessages.invoke);
+    invoke
+      .mockResolvedValueOnce(page('saved'))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(page('saved and recovered'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let reconnect!: (event: { timestamp: number }) => void;
+    vi.mocked(ipcBridge.conversation.realtimeReconnected.on).mockImplementation((callback) => {
+      reconnect = callback;
+      return () => {};
+    });
+    const { result } = renderHook(
+      () => {
+        useMessageLstCache(CONVERSATION_ID);
+        return useMessageList();
+      },
+      { wrapper: CacheWrapper }
+    );
+    await act(async () => {});
+    await act(async () => reconnect({ timestamp: Date.now() }));
+    expect((result.current[0] as IMessageText).content.content).toBe('saved');
+    await act(async () => reconnect({ timestamp: Date.now() }));
+    expect((result.current[0] as IMessageText).content.content).toBe('saved and recovered');
+    error.mockRestore();
   });
 
   it('keeps text segments split when tool calls interrupt the same msg_id stream', async () => {
