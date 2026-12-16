@@ -41,31 +41,12 @@ const getI18n = async () => {
   return m.default;
 };
 
-type GitHubReleaseApiAsset = {
-  name: string;
-  browser_download_url: string;
-  size: number;
-  content_type?: string;
-};
-
-type GitHubReleaseApi = {
-  tag_name: string;
-  name?: string;
-  body?: string;
-  html_url: string;
-  published_at?: string;
-  prerelease: boolean;
-  draft: boolean;
-  assets?: GitHubReleaseApiAsset[];
-};
-
 /** Parameters for auto-update check via electron-updater */
 interface AutoUpdateCheckParams {
   /** Whether to include prerelease/dev builds in update check */
   includePrerelease?: boolean;
 }
 
-const DEFAULT_REPO = 'iOfficeAI/AionUi';
 const DEFAULT_USER_AGENT = 'AionUi';
 const ALLOWED_ASSET_EXTS = new Set(['.exe', '.msi', '.dmg', '.zip', '.deb', '.rpm']);
 const CDN_HOST = 'static.aionui.com';
@@ -84,16 +65,8 @@ const isAllowedAssetName = (name: string) => {
   return ALLOWED_ASSET_EXTS.has(ext);
 };
 
-const normalizeTagToSemver = (tag: string): string | null => {
-  const trimmed = tag.trim();
-  const withoutV = trimmed.startsWith('v') ? trimmed.slice(1) : trimmed;
-  // Ensure it looks like a semver prefix at least.
-  if (!/^\d+\.\d+\.\d+/.test(withoutV)) return null;
-  return semver.valid(withoutV);
-};
-
 /**
- * Rewrite a GitHub release asset URL to the CDN URL for faster download.
+ * Build an asset URL under the project-managed update source.
  * The CDN path follows the fixed convention `{base}/{version}/{original-filename}`,
  * matching electron-builder's artifactName output, so no name conversion is needed.
  */
@@ -236,13 +209,12 @@ export const parseCdnManifest = (raw: string): CdnLatestManifest | null => {
 
 /**
  * Build an UpdateReleaseInfo from the CDN manifest alone. `htmlUrl`/`body`
- * stay empty here — the GitHub best-effort enrichment fills them when
- * reachable. fallbackUrl follows GitHub's fixed release-asset URL scheme, so
- * no API call is needed to construct it.
+ * stay empty here until the update center supplies matching release notes.
+ * Assets use only the configured source, without public download fallbacks.
  */
 export const mapCdnManifestToRelease = (
   manifest: CdnLatestManifest,
-  repo: string,
+  _repo: string,
   baseUrl = CDN_BASE_URL
 ): UpdateReleaseInfo | null => {
   const version = semver.valid(manifest.version);
@@ -254,7 +226,6 @@ export const mapCdnManifestToRelease = (
     assets.push({
       name,
       url: rewriteAssetUrlToCDN(name, version, baseUrl),
-      fallbackUrl: `https://github.com/${repo}/releases/download/v${version}/${name}`,
       size: file.size ?? 0,
     });
   }
@@ -268,12 +239,6 @@ export const mapCdnManifestToRelease = (
     assets,
     recommendedAsset: pickRecommendedAsset(assets),
   };
-};
-
-const resolveRepo = (requestRepo?: string): string => {
-  const envRepo = process.env.AIONUI_GITHUB_REPO?.trim();
-  const repo = (requestRepo || envRepo || DEFAULT_REPO).trim();
-  return repo || DEFAULT_REPO;
 };
 
 const assertAllowedUrl = async (rawUrl: string) => {
@@ -327,47 +292,7 @@ const fetchWithAllowlistedRedirects = async (rawUrl: string, signal: AbortSignal
   throw new Error((await getI18n()).t('update.errors.tooManyRedirects'));
 };
 
-const fetchGitHubReleases = async (repo: string, timeoutMs = 30000, suffix = ''): Promise<GitHubReleaseApi[]> => {
-  const url = `https://api.github.com/repos/${repo}/releases${suffix}`;
-
-  // 添加超时控制，防止网络问题导致无限等待 / Add timeout to prevent infinite wait on network issues
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-  try {
-    const res = await fetch(url, {
-      headers: {
-        Accept: 'application/vnd.github+json',
-        'User-Agent': DEFAULT_USER_AGENT,
-      },
-      signal: controller.signal,
-    });
-
-    if (res.status === 404 && suffix.startsWith('/tags/')) return [];
-    if (!res.ok) {
-      throw new Error((await getI18n()).t('update.errors.githubApiFailed', { status: res.status }));
-    }
-
-    const json = (await res.json()) as unknown;
-    if (suffix.startsWith('/tags/') && json && typeof json === 'object' && 'tag_name' in json) {
-      return [json as GitHubReleaseApi];
-    }
-    if (!Array.isArray(json)) {
-      throw new Error((await getI18n()).t('update.errors.githubApiNotArray'));
-    }
-    return json as GitHubReleaseApi[];
-  } catch (err: unknown) {
-    if (err instanceof Error && err.name === 'AbortError') {
-      throw new Error((await getI18n()).t('update.errors.githubApiTimeout'), { cause: err });
-    }
-    throw err;
-  } finally {
-    clearTimeout(timeoutId);
-  }
-};
-
 const CDN_MANIFEST_TIMEOUT_MS = 15000;
-const GITHUB_NOTES_TIMEOUT_MS = 10000;
 const UPDATE_CENTER_NOTES_TIMEOUT_MS = 5000;
 
 /**
@@ -419,8 +344,7 @@ type UpdateCenterCheckResponse = {
 };
 
 /**
- * Read release notes from the internal update center when the configured feed
- * is not the public CDN. The update center keeps the notes in SQLite and
+ * Read release notes from the project-managed update center. The update center keeps the notes in SQLite and
  * exposes them through its unauthenticated client check endpoint.
  */
 const fetchUpdateCenterReleaseNotes = async (
@@ -428,8 +352,6 @@ const fetchUpdateCenterReleaseNotes = async (
   version: string,
   currentVersion: string
 ): Promise<ReleaseNotesEnrichment> => {
-  if (baseUrl === DEFAULT_UPDATE_BASE_URL) return {};
-
   let url: URL;
   try {
     url = new URL('/api/update/check', `${baseUrl}/`);
@@ -472,27 +394,6 @@ const fetchUpdateCenterReleaseNotes = async (
   }
 };
 
-/**
- * Fallback GitHub lookup for the release matching the CDN version. The manual
- * check must work without GitHub, so every failure path resolves to an empty
- * object.
- */
-const fetchReleaseNotesEnrichment = async (repo: string, version: string): Promise<ReleaseNotesEnrichment> => {
-  try {
-    const releases = await fetchGitHubReleases(repo, GITHUB_NOTES_TIMEOUT_MS);
-    const match = releases.find((rel) => rel && !rel.draft && normalizeTagToSemver(rel.tag_name) === version);
-    if (!match) return {};
-    return {
-      body: match.body,
-      htmlUrl: match.html_url,
-      name: match.name,
-      publishedAt: match.published_at,
-    };
-  } catch {
-    return {};
-  }
-};
-
 const RELEASE_HISTORY_PAGE_SIZE = 20;
 
 const fetchReleaseHistory = async (params: UpdateReleaseHistoryRequest): Promise<UpdateReleaseHistoryResult> => {
@@ -510,34 +411,7 @@ const fetchReleaseHistory = async (params: UpdateReleaseHistoryRequest): Promise
   }
 
   const baseUrl = await getConfiguredUpdateBaseUrl();
-  if (baseUrl === DEFAULT_UPDATE_BASE_URL) {
-    const repo = resolveRepo();
-    let releases = await fetchGitHubReleases(
-      repo,
-      GITHUB_NOTES_TIMEOUT_MS,
-      version
-        ? `/tags/${encodeURIComponent(`v${version}`)}`
-        : `?per_page=${RELEASE_HISTORY_PAGE_SIZE}&page=${offset / RELEASE_HISTORY_PAGE_SIZE + 1}`
-    );
-    if (version && releases.length === 0) {
-      releases = await fetchGitHubReleases(repo, GITHUB_NOTES_TIMEOUT_MS, `/tags/${encodeURIComponent(version)}`);
-    }
-    return {
-      releases: releases
-        .filter((release) => !release.draft && !release.prerelease && normalizeTagToSemver(release.tag_name))
-        .filter((release) => !version || normalizeTagToSemver(release.tag_name) === version)
-        .map((release) => ({
-          version: normalizeTagToSemver(release.tag_name)!,
-          body: release.body ?? '',
-          publishedAt: release.published_at,
-          status: 'published' as const,
-        }))
-        .toSorted((left, right) => Date.parse(right.publishedAt ?? '') - Date.parse(left.publishedAt ?? '')),
-      hasMore: !version && releases.length === RELEASE_HISTORY_PAGE_SIZE,
-    };
-  }
-
-  // Custom sources keep their own release history; never substitute another source's timeline.
+  // Release history belongs to the same update center as the fixed feed.
   const url = new URL('/api/update/releases', `${baseUrl}/`);
   url.searchParams.set('product', 'aionui');
   url.searchParams.set('channel', 'stable');
@@ -854,9 +728,8 @@ export function initUpdateBridge(): void {
   );
 
   ipcBridge.update.check.provider(
-    async (params): Promise<{ success: boolean; data?: UpdateCheckResult; msg?: string }> => {
+    async (_params): Promise<{ success: boolean; data?: UpdateCheckResult; msg?: string }> => {
       try {
-        const repo = resolveRepo(params?.repo);
         const currentVersion = app.getVersion();
 
         // EN: Versioning note
@@ -873,20 +746,14 @@ export function initUpdateBridge(): void {
         // The CDN channel manifest is the authoritative source. It serves a single
         // stable channel, so `includePrerelease` no longer affects detection.
         const { manifest, baseUrl } = await fetchCdnManifest();
-        const latest = mapCdnManifestToRelease(manifest, repo, baseUrl);
+        const latest = mapCdnManifestToRelease(manifest, '', baseUrl);
 
         const currentSemver = semver.valid(currentVersion) || semver.coerce(currentVersion)?.version;
         if (!currentSemver || !latest) {
           return { success: true, data: { currentVersion, updateAvailable: false } };
         }
 
-        // Prefer the internal update center for intranet deployments. GitHub
-        // remains a fallback for the public CDN and older servers.
-        const centerEnrichment = await fetchUpdateCenterReleaseNotes(baseUrl, latest.version, currentSemver);
-        const enrichment =
-          centerEnrichment.body !== undefined
-            ? centerEnrichment
-            : await fetchReleaseNotesEnrichment(repo, latest.version);
+        const enrichment = await fetchUpdateCenterReleaseNotes(baseUrl, latest.version, currentSemver);
 
         return {
           success: true,

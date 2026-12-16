@@ -166,7 +166,7 @@ const stubFetch = (scenario: FetchScenario) => {
 const ymlResponse = (body: string) => new Response(body, { status: 200 });
 const jsonResponse = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 
-describe('update.check CDN-first', () => {
+describe('update.check fixed update source', () => {
   const originalUpdateBaseUrl = process.env.AIONUI_UPDATE_BASE_URL;
 
   beforeEach(() => {
@@ -179,22 +179,30 @@ describe('update.check CDN-first', () => {
     else process.env.AIONUI_UPDATE_BASE_URL = originalUpdateBaseUrl;
   });
 
-  it('reports an update from the CDN manifest and attaches GitHub notes', async () => {
-    stubFetch({ cdn: () => ymlResponse(CDN_YML), github: () => jsonResponse(GITHUB_RELEASES) });
+  it('checks the fixed source and attaches its notes despite environment overrides', async () => {
+    process.env.AIONUI_UPDATE_BASE_URL = 'http://other-host:8080/releases/aionui/beta';
+    const fetchMock = stubFetch({
+      cdn: () => ymlResponse(CDN_YML),
+      updateCenter: () => jsonResponse({ appVersion: '2.1.45', releaseNotes: 'changelog body' }),
+      github: () => jsonResponse(GITHUB_RELEASES),
+    });
     const handler = await getCheckHandler();
     const res = await handler({});
     expect(res.success).toBe(true);
     expect(res.data?.updateAvailable).toBe(true);
     expect(res.data?.latest?.version).toBe('2.1.45');
     expect(res.data?.latest?.body).toBe('changelog body');
-    expect(res.data?.latest?.htmlUrl).toBe('https://github.com/iOfficeAI/AionUi/releases/tag/v2.1.45');
+    expect(res.data?.latest?.htmlUrl).toBe('');
+    expect(fetchMock.mock.calls.every(([input]) => new URL(String(input)).origin === 'http://172.80.123.90:8080')).toBe(
+      true
+    );
     expect(res.data?.latest?.recommendedAsset?.url).toBe(
-      'https://static.aionui.com/releases/2.1.45/AionUi-2.1.45-mac-arm64.dmg'
+      'http://172.80.123.90:8080/releases/aionui/stable/2.1.45/AionUi-2.1.45-mac-arm64.dmg'
     );
   });
 
-  it('succeeds without notes when GitHub is unreachable', async () => {
-    stubFetch({ cdn: () => ymlResponse(CDN_YML) });
+  it('keeps an update usable without notes and never substitutes GitHub notes', async () => {
+    const fetchMock = stubFetch({ cdn: () => ymlResponse(CDN_YML), github: () => jsonResponse(GITHUB_RELEASES) });
     const handler = await getCheckHandler();
     const res = await handler({});
     expect(res.success).toBe(true);
@@ -202,10 +210,10 @@ describe('update.check CDN-first', () => {
     expect(res.data?.latest?.body).toBeUndefined();
     expect(res.data?.latest?.htmlUrl).toBe('');
     expect(res.data?.latest?.assets.length).toBeGreaterThan(0);
+    expect(fetchMock.mock.calls.some(([input]) => String(input).startsWith('https://api.github.com/'))).toBe(false);
   });
 
   it('uses release notes from the internal update center', async () => {
-    process.env.AIONUI_UPDATE_BASE_URL = 'http://update-center.test/releases/aionui/stable';
     const fetchMock = stubFetch({
       cdn: () => ymlResponse(CDN_YML),
       updateCenter: (url) =>
@@ -231,7 +239,6 @@ describe('update.check CDN-first', () => {
   });
 
   it('rejects internal notes for a different target version during a publication change', async () => {
-    process.env.AIONUI_UPDATE_BASE_URL = 'http://update-center.test/releases/aionui/stable';
     stubFetch({
       cdn: () => ymlResponse(CDN_YML),
       updateCenter: () => jsonResponse({ appVersion: '2.1.46', releaseNotes: 'Wrong version notes' }),
@@ -242,7 +249,7 @@ describe('update.check CDN-first', () => {
     expect(res.data?.latest?.body).toBeUndefined();
   });
 
-  it('ignores GitHub releases that do not match the CDN version', async () => {
+  it('does not use public release metadata when internal notes are missing', async () => {
     stubFetch({
       cdn: () => ymlResponse(CDN_YML),
       github: () => jsonResponse([{ ...GITHUB_RELEASES[0], tag_name: 'v9.9.9' }]),
@@ -279,7 +286,6 @@ describe('update.check CDN-first', () => {
   });
 
   it('queries the installed version independently of whether an update is available', async () => {
-    process.env.AIONUI_UPDATE_BASE_URL = 'http://update-center.test/releases/aionui/stable';
     const fetchMock = stubFetch({
       history: (url) => {
         expect(url.searchParams.get('version')).toBe('2.1.40');
@@ -296,7 +302,6 @@ describe('update.check CDN-first', () => {
   });
 
   it('requests older history pages from the configured internal source', async () => {
-    process.env.AIONUI_UPDATE_BASE_URL = 'http://update-center.test/releases/aionui/stable';
     stubFetch({
       history: (url) => {
         expect(url.searchParams.get('offset')).toBe('20');
@@ -309,7 +314,6 @@ describe('update.check CDN-first', () => {
   });
 
   it('reports a history failure instead of substituting public notes for an internal source', async () => {
-    process.env.AIONUI_UPDATE_BASE_URL = 'http://update-center.test/releases/aionui/stable';
     const fetchMock = stubFetch({ history: () => new Response('not supported', { status: 404 }) });
     const handler = await getHistoryHandler();
     expect((await handler({})).success).toBe(false);
@@ -317,7 +321,6 @@ describe('update.check CDN-first', () => {
   });
 
   it('rejects mismatched versions and malformed history responses', async () => {
-    process.env.AIONUI_UPDATE_BASE_URL = 'http://update-center.test/releases/aionui/stable';
     stubFetch({
       history: () =>
         jsonResponse({
@@ -331,17 +334,19 @@ describe('update.check CDN-first', () => {
     expect((await handler({})).success).toBe(false);
   });
 
-  it('looks up an exact public version by tag and excludes prerelease history', async () => {
+  it('queries installed-version history on the fixed source without an environment setting', async () => {
     delete process.env.AIONUI_UPDATE_BASE_URL;
     const fetchMock = stubFetch({
-      github: (url) =>
-        url.pathname.includes('/tags/')
-          ? jsonResponse({ ...GITHUB_RELEASES[0], tag_name: 'v2.1.40' })
-          : jsonResponse([GITHUB_RELEASES[0], { ...GITHUB_RELEASES[0], tag_name: 'v2.1.46-beta.1', prerelease: true }]),
+      history: () =>
+        jsonResponse({
+          releases: [{ appVersion: '2.1.40', releaseNotes: 'Installed notes', status: 'published' }],
+          hasMore: false,
+        }),
+      github: () => jsonResponse(GITHUB_RELEASES),
     });
     const handler = await getHistoryHandler();
-    expect((await handler({ version: '2.1.40' })).data?.releases[0]?.version).toBe('2.1.40');
-    expect(String(fetchMock.mock.calls[0][0])).toContain('/releases/tags/v2.1.40');
-    expect((await handler({})).data?.releases.map((release) => release.version)).toEqual(['2.1.45']);
+    expect((await handler({ version: '2.1.40' })).data?.releases[0]?.body).toBe('Installed notes');
+    expect(String(fetchMock.mock.calls[0][0])).toContain('http://172.80.123.90:8080/api/update/releases?');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

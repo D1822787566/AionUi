@@ -4,13 +4,21 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UpdateInfo } from 'electron-updater';
 import type { AppUpdater } from 'electron-updater/out/AppUpdater';
 import type { ProviderRuntimeOptions } from 'electron-updater/out/providers/Provider';
 import { CdnGenericProvider } from '@/process/services/cdnGenericProvider';
-import { buildCdnFeedOptions, CDN_UPDATE_BASE_URL } from '@/process/services/updateFeed';
-import { normalizeUpdateBaseUrl } from '@/common/config/updateSettings';
+import {
+  buildCdnFeedOptions,
+  getConfiguredUpdateBaseUrl,
+  getExplicitUpdateBaseUrl,
+} from '@/process/services/updateFeed';
+import { httpRequest } from '@/common/adapter/httpBridge';
+
+vi.mock('@/common/adapter/httpBridge', () => ({ httpRequest: vi.fn() }));
+
+const FIXED_SOURCE = 'http://172.80.123.90:8080/releases/aionui/stable';
 
 const makeRuntimeOptions = (): ProviderRuntimeOptions => ({
   isUseMultipleRangeRequest: true,
@@ -20,33 +28,45 @@ const makeRuntimeOptions = (): ProviderRuntimeOptions => ({
   } as unknown as ProviderRuntimeOptions['executor'],
 });
 
-describe('CDN update feed options', () => {
-  it('normalizes valid HTTP(S) sources and rejects unsafe values', () => {
-    expect(normalizeUpdateBaseUrl(' http://update-center:8080/releases/aionui/stable/ ')).toBe(
-      'http://update-center:8080/releases/aionui/stable'
-    );
-    expect(normalizeUpdateBaseUrl('file:///tmp/releases')).toBeNull();
-    expect(normalizeUpdateBaseUrl('http://user:pass@example.com/releases')).toBeNull();
+describe('project-managed update source', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.resetAllMocks();
   });
 
-  it('builds a custom electron-updater provider pointed at the release CDN', () => {
-    const options = buildCdnFeedOptions();
-
-    expect(options.provider).toBe('custom');
-    expect(options.url).toBe(CDN_UPDATE_BASE_URL);
-    expect(options.updateProvider).toBe(CdnGenericProvider);
+  it('uses the fixed source for the electron-updater provider', () => {
+    expect(buildCdnFeedOptions()).toMatchObject({
+      provider: 'custom',
+      url: FIXED_SOURCE,
+      updateProvider: CdnGenericProvider,
+    });
   });
 
-  it('allows an internal update center to override the default feed', async () => {
-    const previous = process.env.AIONUI_UPDATE_BASE_URL;
-    process.env.AIONUI_UPDATE_BASE_URL = 'http://update-center:8080/releases/aionui/stable';
-    vi.resetModules();
-    const { buildCdnFeedOptions: buildInternalFeedOptions } = await import('@/process/services/updateFeed');
-    expect(buildInternalFeedOptions().url).toBe('http://update-center:8080/releases/aionui/stable');
-    if (previous === undefined) delete process.env.AIONUI_UPDATE_BASE_URL;
-    else process.env.AIONUI_UPDATE_BASE_URL = previous;
-    vi.resetModules();
-  });
+  it.each(['http://other-host:8080/releases/aionui/beta', 'not a URL'])(
+    'ignores environment overrides: %s',
+    async (override) => {
+      vi.stubEnv('AIONUI_UPDATE_BASE_URL', override);
+      expect(buildCdnFeedOptions().url).toBe(FIXED_SOURCE);
+      await expect(getConfiguredUpdateBaseUrl()).resolves.toBe(FIXED_SOURCE);
+      await expect(getExplicitUpdateBaseUrl()).resolves.toBe(FIXED_SOURCE);
+    }
+  );
+
+  it.each(['legacy', 'unavailable'])(
+    'ignores %s persisted settings for updates and terminal reports',
+    async (state) => {
+      vi.stubGlobal('__backendPort', 12345);
+      if (state === 'legacy') {
+        vi.mocked(httpRequest).mockResolvedValue({ 'update.baseUrl': 'http://old-host:8080/releases/aionui/beta' });
+      } else {
+        vi.mocked(httpRequest).mockRejectedValue(new Error('backend unavailable'));
+      }
+      await expect(getConfiguredUpdateBaseUrl()).resolves.toBe(FIXED_SOURCE);
+      await expect(getExplicitUpdateBaseUrl()).resolves.toBe(FIXED_SOURCE);
+      expect(httpRequest).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe('CdnGenericProvider', () => {
@@ -54,7 +74,7 @@ describe('CdnGenericProvider', () => {
     const provider = new CdnGenericProvider(
       {
         provider: 'custom',
-        url: 'https://static.aionui.com/releases',
+        url: FIXED_SOURCE,
       },
       {} as AppUpdater,
       makeRuntimeOptions()
@@ -73,6 +93,6 @@ describe('CdnGenericProvider', () => {
       releaseDate: '2026-06-08T00:00:00.000Z',
     } satisfies UpdateInfo);
 
-    expect(files[0]?.url.href).toBe('https://static.aionui.com/releases/2.1.14/AionUi-2.1.14-mac-arm64.dmg');
+    expect(files[0]?.url.href).toBe(`${FIXED_SOURCE}/2.1.14/AionUi-2.1.14-mac-arm64.dmg`);
   });
 });

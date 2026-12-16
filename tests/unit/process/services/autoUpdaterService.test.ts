@@ -178,7 +178,7 @@ describe('AutoUpdaterService', () => {
 
     expect(autoUpdaterMock.setFeedURL).toHaveBeenCalledWith({
       provider: 'custom',
-      url: 'https://static.aionui.com/releases',
+      url: 'http://172.80.123.90:8080/releases/aionui/stable',
       updateProvider: CdnGenericProvider,
     });
   });

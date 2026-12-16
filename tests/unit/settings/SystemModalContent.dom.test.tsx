@@ -262,6 +262,18 @@ describe('SystemModalContent directory settings', () => {
     expect(await screen.findByText('settings.changeLogDir')).toBeInTheDocument();
   });
 
+  it('does not expose an update source editor or read a legacy source', async () => {
+    configServiceMock.get.mockImplementation((key: string) => {
+      if (key === 'update.baseUrl') return 'http://old-host:8080/releases/aionui/beta';
+      return undefined;
+    });
+    renderContent();
+    await screen.findByText('/work');
+    expect(screen.queryByText('settings.updateSourceUrl')).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue('http://old-host:8080/releases/aionui/beta')).not.toBeInTheDocument();
+    expect(configServiceMock.get).not.toHaveBeenCalledWith('update.baseUrl');
+  });
+
   it('loads ACP timeouts from backend client settings', async () => {
     clientBusinessSettingsMocks.getClientBusinessSetting.mockImplementation(async (key: string) => {
       if (key === 'acp.promptTimeout') return 640;
