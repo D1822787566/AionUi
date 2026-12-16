@@ -23,6 +23,8 @@ export interface WebviewHostProps {
   className?: string;
   /** Extra styles for root container */
   style?: React.CSSProperties;
+  /** Opt-in native control theme for embedded document viewers. */
+  colorScheme?: 'light' | 'dark';
   /** Called when the page finishes loading */
   onDidFinishLoad?: () => void;
   /** Called when the page fails to load */
@@ -64,6 +66,7 @@ const WebviewHost: React.FC<WebviewHostProps> = ({
   partition,
   className,
   style,
+  colorScheme,
   onDidFinishLoad,
   onDidFailLoad,
   onUrlChange,
@@ -92,6 +95,30 @@ const WebviewHost: React.FC<WebviewHostProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [zoomFactor, setZoomFactor] = useState(1);
   const [webviewReady, setWebviewReady] = useState(false);
+
+  useEffect(() => {
+    const webviewEl = webviewRef.current;
+    if (!webviewEl || !colorScheme) return;
+
+    // A webview has its own document: the host's theme cannot reach its native
+    // scrollbars. Reapply after reloads without changing document colors or URL.
+    const applyColorScheme = () => {
+      try {
+        void webviewEl
+          .executeJavaScript(
+            `document.documentElement.style.setProperty('color-scheme', ${JSON.stringify(colorScheme)}, 'important');`
+          )
+          .catch(() => {});
+      } catch {
+        // A navigation may have detached the old document before dom-ready.
+      }
+    };
+    webviewEl.addEventListener('dom-ready', applyColorScheme);
+    if (webviewReady) applyColorScheme();
+    return () => {
+      webviewEl.removeEventListener('dom-ready', applyColorScheme);
+    };
+  }, [colorScheme, webviewReady]);
 
   // 最近由本组件内部触发的导航地址集合。
   //

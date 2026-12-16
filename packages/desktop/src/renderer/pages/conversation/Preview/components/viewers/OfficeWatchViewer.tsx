@@ -11,8 +11,9 @@ import WebviewHost from '@/renderer/components/media/WebviewHost';
 import { openExternalUrl } from '@/renderer/utils/platform';
 import { isElectronDesktop } from '@/renderer/utils/platform';
 import { Button, Spin } from '@arco-design/web-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useThemeDetection } from '../../hooks/useThemeDetection';
 
 type DocType = 'ppt' | 'word' | 'excel';
 type OfficeWatchErrorCode =
@@ -161,6 +162,16 @@ export function resolveOfficeErrorActions(
 const OfficeWatchViewer: React.FC<OfficeWatchViewerProps> = ({ docType, fileRef, file_path, workspace }) => {
   const { t } = useTranslation();
   const keys = I18N_KEYS[docType];
+  const colorScheme = useThemeDetection();
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const applyIframeColorScheme = useCallback(() => {
+    try {
+      iframeRef.current?.contentDocument?.documentElement.style.setProperty('color-scheme', colorScheme, 'important');
+    } catch {
+      // Cross-origin embeds inherit the iframe's native color scheme instead.
+    }
+  }, [colorScheme]);
+  useEffect(applyIframeColorScheme, [applyIframeColorScheme]);
 
   const [watchUrl, setWatchUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -306,9 +317,18 @@ const OfficeWatchViewer: React.FC<OfficeWatchViewerProps> = ({ docType, fileRef,
   // Electron: use <webview> via WebviewHost for full Electron integration.
   // Web server mode: use <iframe> since <webview> is Electron-only.
   if (isElectronDesktop()) {
-    return <WebviewHost url={watchUrl} className='bg-bg-1' />;
+    return <WebviewHost url={watchUrl} colorScheme={colorScheme} className='bg-bg-1' />;
   }
-  return <iframe src={watchUrl} className='w-full h-full border-0 bg-bg-1' title={IFRAME_TITLE[docType]} />;
+  return (
+    <iframe
+      ref={iframeRef}
+      src={watchUrl}
+      style={{ colorScheme }}
+      onLoad={applyIframeColorScheme}
+      className='w-full h-full border-0 bg-bg-1'
+      title={IFRAME_TITLE[docType]}
+    />
+  );
 };
 
 export default OfficeWatchViewer;
