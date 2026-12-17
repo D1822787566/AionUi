@@ -9,11 +9,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IMcpServer } from '@/common/config/storage';
 import { useGuidSend, type GuidSendDeps } from '@/renderer/pages/guid/hooks/useGuidSend';
 
+const { catalogMock } = vi.hoisted(() => ({ catalogMock: vi.fn() }));
 const createConversationInvokeMock = vi.fn();
 const swrMutateMock = vi.fn();
 
 vi.mock('@/common', () => ({
   ipcBridge: {
+    baitong: { catalog: { invoke: catalogMock } },
     conversation: {
       create: {
         invoke: (...args: unknown[]) => createConversationInvokeMock(...args),
@@ -75,6 +77,31 @@ const createDeps = (): GuidSendDeps => ({
 });
 
 describe('useGuidSend', () => {
+  it('does not send an unavailable assistant default through a fallback provider', async () => {
+    const deps = createDeps();
+    deps.selectedAssistantBackend = 'aionrs';
+    deps.current_model = { id: '', use_model: 'missing-default' } as never;
+    const { result } = renderHook(() => useGuidSend(deps));
+    await act(async () => {
+      await result.current.handleSend();
+    });
+    expect(createConversationInvokeMock).not.toHaveBeenCalled();
+    expect(deps.setInput).not.toHaveBeenCalled();
+  });
+  it('preserves draft and attachments when a withdrawn public model is selected', async () => {
+    catalogMock.mockResolvedValue({ effective: [] });
+    const deps = createDeps();
+    deps.selectedAssistantBackend = 'aionrs';
+    deps.current_model = { id: 'baitong-builtin', platform: 'baitong', use_model: 'withdrawn' } as never;
+    const { result } = renderHook(() => useGuidSend(deps));
+    await act(async () => {
+      await result.current.handleSend();
+    });
+    expect(createConversationInvokeMock).not.toHaveBeenCalled();
+    expect(deps.setInput).not.toHaveBeenCalled();
+    expect(deps.setFiles).not.toHaveBeenCalled();
+  });
+
   it.each([true, false, undefined])(
     'saves draft interactive selection %s in create before the first-message navigation',
     async (selection) => {

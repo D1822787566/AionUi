@@ -520,6 +520,21 @@ describe('httpBridge', () => {
   });
 
   describe('httpDelete', () => {
+    it('sends a mapped revision body for personal deletion without putting its id in the JSON', async () => {
+      const fetchSpy = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ data: { deleted: true } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      );
+      vi.stubGlobal('fetch', fetchSpy);
+      await httpDelete<unknown, { id: string; revision: number }>(
+        (p) => `/api/personal/${p.id}`,
+        (p) => ({ revision: p.revision })
+      ).invoke({ id: 'a', revision: 7 });
+      expect(fetchSpy.mock.calls[0][0]).toContain('/api/personal/a');
+      expect(JSON.parse(fetchSpy.mock.calls[0][1].body)).toEqual({ revision: 7 });
+    });
     it('sends DELETE request with no body', async () => {
       const fetchSpy = vi.fn().mockResolvedValue(
         new Response(JSON.stringify({ data: { deleted: true } }), {

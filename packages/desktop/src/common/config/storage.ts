@@ -514,6 +514,7 @@ export type ModelOpenAiApiMode = 'chat_completions' | 'responses';
 export type ModelImageInputCapability = 'supported' | 'unsupported';
 
 export type ModelSettings = {
+  display_name?: string;
   image_input?: ModelImageInputCapability;
   openai_api_mode?: ModelOpenAiApiMode;
 };

@@ -491,6 +491,13 @@ const GuidPage: React.FC = () => {
               },
               { persistPreference: false }
             );
+          } else if (modelSelection.isLoaded || modelSelection.modelList.length > 0) {
+            // Assistant defaults only store a model ID. Keep an unavailable
+            // reference without guessing its former provider or selecting another ID.
+            await modelSelection.setCurrentModel(
+              { id: '', name: '', platform: '', base_url: '', api_key: '', use_model: resolvedDefaults.modelId },
+              { persistPreference: false }
+            );
           }
         } else {
           await modelSelection.resetCurrentModel({ persistPreference: false });
@@ -547,6 +554,7 @@ const GuidPage: React.FC = () => {
     agentSelection.setSelectedMode,
     agentSelection.setSelectedThoughtLevelValue,
     modelSelection.modelList,
+    modelSelection.isLoaded,
     modelSelection.resetCurrentModel,
     modelSelection.setCurrentModel,
     selectedAssistantId,

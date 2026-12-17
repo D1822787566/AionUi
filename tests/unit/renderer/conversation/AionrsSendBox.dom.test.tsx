@@ -10,6 +10,7 @@ import type { TChatConversation } from '@/common/config/storage';
 import WorkspaceGroupedHistory from '@/renderer/pages/conversation/GroupedHistory';
 import { MemoryRouter } from 'react-router-dom';
 
+const { catalogMock } = vi.hoisted(() => ({ catalogMock: vi.fn() }));
 const {
   ensureConversationRuntimeMock,
   sendMessageInvokeMock,
@@ -52,6 +53,7 @@ const {
 
 vi.mock('@/common', () => ({
   ipcBridge: {
+    baitong: { catalog: { invoke: catalogMock } },
     conversation: {
       switchWorkspace: { invoke: switchWorkspaceMock },
       sendMessage: {
@@ -395,6 +397,26 @@ describe('AionrsSendBox', () => {
     processingView.running = false;
     sidebarGetMock.mockResolvedValue({ groups: [] });
     switchWorkspaceMock.mockReset().mockResolvedValue({});
+  });
+
+  it('restores an unsent initial draft when its public-only model was withdrawn', async () => {
+    catalogMock.mockResolvedValue({ effective: [] });
+    sessionStorage.setItem(
+      'aionrs_initial_message_catalog-test',
+      JSON.stringify({ input: 'Keep my unsent input', files: [] })
+    );
+    const unavailable = {
+      current_model: { id: 'baitong-builtin', platform: 'baitong', use_model: 'withdrawn' },
+    } as AionrsModelSelection;
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(<AionrsSendBox conversation_id='catalog-test' modelSelection={unavailable} />);
+    await waitFor(() => expect(Message.warning).toHaveBeenCalledWith('settings.baitong.catalog.unavailable'));
+    expect(sendMessageInvokeMock).not.toHaveBeenCalled();
+    const updates = draftMutateMock.mock.calls.map(([value]) =>
+      typeof value === 'function' ? value({ content: '', atPath: [], uploadFile: [] }) : value
+    );
+    expect(updates.some((value) => value?.content === 'Keep my unsent input')).toBe(true);
+    sessionStorage.removeItem('aionrs_initial_processed_catalog-test');
   });
 
   it('hides the processing indicator while the active turn is being cancelled', () => {

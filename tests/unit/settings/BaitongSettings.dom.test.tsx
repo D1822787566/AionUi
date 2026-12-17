@@ -9,25 +9,46 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SWRConfig } from 'swr';
 
-import type { BaitongStatus } from '@/common/types/baitong';
+import type { BaitongStatus, BaitongCatalogStatus } from '@/common/types/baitong';
 import type { IProvider } from '@/common/config/storage';
 import { useModelProviderList } from '@/renderer/hooks/agent/useModelProviderList';
-import { Message } from '@arco-design/web-react';
+import { Message, Modal } from '@arco-design/web-react';
 
-const { statusMock, logsMock, snippetMock, adapterActionMock, refreshMock, updateConfigMock, logoutMock } = vi.hoisted(
-  () => ({
-    statusMock: vi.fn(),
-    logsMock: vi.fn(),
-    snippetMock: vi.fn(),
-    adapterActionMock: vi.fn(),
-    refreshMock: vi.fn(),
-    updateConfigMock: vi.fn(),
-    logoutMock: vi.fn(),
-  })
-);
+const {
+  statusMock,
+  logsMock,
+  snippetMock,
+  adapterActionMock,
+  refreshMock,
+  updateConfigMock,
+  logoutMock,
+  catalogMock,
+  syncCatalogMock,
+  createPersonalMock,
+  updatePersonalMock,
+  deletePersonalMock,
+} = vi.hoisted(() => ({
+  statusMock: vi.fn(),
+  logsMock: vi.fn(),
+  snippetMock: vi.fn(),
+  adapterActionMock: vi.fn(),
+  refreshMock: vi.fn(),
+  updateConfigMock: vi.fn(),
+  logoutMock: vi.fn(),
+  catalogMock: vi.fn(),
+  syncCatalogMock: vi.fn(),
+  createPersonalMock: vi.fn(),
+  updatePersonalMock: vi.fn(),
+  deletePersonalMock: vi.fn(),
+}));
 
 vi.mock('@/common/adapter/ipcBridge', () => ({
   baitong: {
+    catalog: { invoke: catalogMock },
+    syncCatalog: { invoke: syncCatalogMock },
+    createPersonalModel: { invoke: createPersonalMock },
+    updatePersonalModel: { invoke: updatePersonalMock },
+    deletePersonalModel: { invoke: deletePersonalMock },
     status: { invoke: statusMock },
     login: { invoke: vi.fn() },
     refreshSession: { invoke: refreshMock },
@@ -143,25 +164,74 @@ const renderSettings = (showModels = false) => {
   return { ...view, cache };
 };
 
+const makeCatalog = (
+  models = ['Qwen3.5-35B-A3B'],
+  extra: Partial<BaitongCatalogStatus> = {}
+): BaitongCatalogStatus => ({
+  source: 'http://172.80.123.90:8080/api/model-catalog',
+  phase: 'ready',
+  fetchedCatalogRevision: 1,
+  appliedCatalogRevision: 1,
+  desiredRevision: 1,
+  appliedRevision: 1,
+  personalRevision: 1,
+  hasPending: false,
+  activeTasks: 0,
+  lastCheckedAt: null,
+  lastAppliedAt: null,
+  errorCode: null,
+  failureStage: null,
+  personal: models.map((modelId) => ({
+    id: modelId,
+    modelId,
+    displayName: '',
+    kind: 'chat',
+    thinking: false,
+    description: '',
+  })),
+  effective: models.map((modelId) => ({
+    modelId,
+    displayName: '',
+    kind: 'chat',
+    thinking: false,
+    description: '',
+    source: 'personal',
+    personalId: modelId,
+  })),
+  ...extra,
+});
 const addModelAndSave = async (name: string) => {
-  fireEvent.change(await screen.findByPlaceholderText('settings.baitong.models.addPlaceholder'), {
+  fireEvent.click(await screen.findByRole('button', { name: 'settings.baitong.catalog.add' }));
+  fireEvent.change(await screen.findByRole('textbox', { name: 'settings.baitong.catalog.modelId' }), {
     target: { value: name },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'settings.baitong.models.add' }));
-  const saveButton = screen.getByRole('button', { name: 'settings.baitong.advanced.save' });
-  await waitFor(() => expect(saveButton).not.toBeDisabled());
-  fireEvent.click(saveButton);
+  fireEvent.click(document.querySelector('.arco-modal-footer .arco-btn-primary')!);
+};
+const changeLogAndSave = async () => {
+  fireEvent.click(await screen.findByLabelText(/settings.baitong.advanced.logCall/));
+  fireEvent.click(screen.getByRole('button', { name: 'settings.baitong.advanced.save' }));
 };
 
 describe('BaitongSettings', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        matches: false,
+        addListener() {},
+        removeListener() {},
+        addEventListener() {},
+        removeEventListener() {},
+      }))
+    );
     // Arco's Message renders through a legacy ReactDOM path that does not
     // exist under React 19, so every toast has to be intercepted.
     vi.spyOn(Message, 'success').mockImplementation(() => undefined as never);
     vi.spyOn(Message, 'error').mockImplementation(() => undefined as never);
     vi.spyOn(Message, 'warning').mockImplementation(() => undefined as never);
     statusMock.mockResolvedValue(makeStatus());
+    catalogMock.mockResolvedValue(makeCatalog());
     listProvidersMock.mockResolvedValue([makeProvider()]);
     snippetMock.mockResolvedValue({ snippet: '{"mcp":{}}' });
     logsMock.mockResolvedValue({
@@ -258,128 +328,122 @@ describe('BaitongSettings', () => {
     expect(screen.getByText('settings.baitong.status.lastError')).toBeInTheDocument();
   });
 
-  it('sends the per-model thinking toggle through thinking_models', async () => {
-    updateConfigMock.mockResolvedValue({
-      version: 4,
-      applied: true,
-      restarted: true,
-      // AionCore omits `errors` when the adapter reported none.
-      state: makeStatus(),
-    });
-
+  it('writes personal thinking=false through the personal API and preserves failed editor input', async () => {
+    updatePersonalMock.mockRejectedValue(new Error('write failed'));
     renderSettings();
-
-    const thinkingSwitch = await screen.findByLabelText('settings.baitong.models.thinkingColumn');
-    fireEvent.click(thinkingSwitch);
-
-    const saveButton = screen.getByRole('button', { name: 'settings.baitong.advanced.save' });
-    await waitFor(() => expect(saveButton).not.toBeDisabled());
-    fireEvent.click(saveButton);
-
-    await waitFor(() => expect(updateConfigMock).toHaveBeenCalledTimes(1));
-    expect(updateConfigMock.mock.calls[0][0].thinking_models).toEqual(['Qwen3.5-35B-A3B']);
+    fireEvent.click(await screen.findByRole('button', { name: 'common.edit' }));
+    const thinking = await screen.findByRole('switch', { name: 'settings.baitong.catalog.thinking' });
+    fireEvent.click(thinking);
+    fireEvent.click(thinking);
+    fireEvent.change(screen.getByRole('textbox', { name: 'settings.baitong.catalog.name' }), {
+      target: { value: 'Personal label' },
+    });
+    fireEvent.click(document.querySelector('.arco-modal-footer .arco-btn-primary')!);
+    await screen.findByText('settings.baitong.catalog.saveFailed');
+    expect(updatePersonalMock).toHaveBeenCalledWith(
+      expect.objectContaining({ thinking: false, displayName: 'Personal label', expectedPersonalRevision: 1 })
+    );
+    expect(screen.getByDisplayValue('Personal label')).toBeInTheDocument();
+    expect(updateConfigMock).not.toHaveBeenCalled();
   });
 
-  it('reports a successful save when the response omits the errors field', async () => {
-    updateConfigMock.mockResolvedValue({
-      version: 4,
-      applied: true,
-      restarted: true,
-      state: makeStatus(),
-    });
-
+  it('reports a successful connection save when the response omits errors and never submits model arrays', async () => {
+    updateConfigMock.mockResolvedValue({ version: 4, applied: true, restarted: true, state: makeStatus() });
     renderSettings();
-
-    const thinkingSwitch = await screen.findByLabelText('settings.baitong.models.thinkingColumn');
-    fireEvent.click(thinkingSwitch);
-
-    const saveButton = screen.getByRole('button', { name: 'settings.baitong.advanced.save' });
-    await waitFor(() => expect(saveButton).not.toBeDisabled());
-    fireEvent.click(saveButton);
-
+    await changeLogAndSave();
     await waitFor(() => expect(Message.success).toHaveBeenCalledWith('settings.baitong.toast.restarted'));
-    expect(Message.error).not.toHaveBeenCalled();
+    expect(updateConfigMock.mock.calls[0][0]).not.toHaveProperty('models');
+    expect(updateConfigMock.mock.calls[0][0]).not.toHaveProperty('thinking_models');
   });
 
-  it('makes an added model available to an already mounted model selector after saving', async () => {
+  it.each([true, false])('refreshes provider cache after personal save with mounted selector=%s', async (mounted) => {
     const models = ['Qwen3.5-35B-A3B', 'New-Model'];
-    const next = makeStatus();
-    next.models.items = models;
-    updateConfigMock.mockImplementation(async () => {
+    createPersonalMock.mockImplementation(async () => {
       listProvidersMock.mockResolvedValue([makeProvider(models)]);
-      return { applied: true, restarted: true, state: next };
+      const next = makeStatus();
+      next.models.items = models;
+      statusMock.mockResolvedValue(next);
+      return makeCatalog(models, { appliedRevision: 2, desiredRevision: 2, personalRevision: 2 });
     });
-    renderSettings(true);
-    await waitFor(() => expect(screen.getByTestId('available-models')).toHaveTextContent('Qwen3.5-35B-A3B'));
-
+    const { cache } = renderSettings(mounted);
     await addModelAndSave('New-Model');
-
-    await waitFor(() => expect(screen.getByTestId('available-models')).toHaveTextContent('New-Model'));
-    expect(updateConfigMock.mock.calls[0][0].models).toEqual(models);
-  });
-
-  it('updates the provider cache even when no model selector is mounted', async () => {
-    const models = ['Qwen3.5-35B-A3B', 'New-Model'];
-    const next = makeStatus();
-    next.models.items = models;
-    updateConfigMock.mockImplementation(async () => {
-      listProvidersMock.mockResolvedValue([makeProvider(models)]);
-      return { applied: true, restarted: true, state: next };
-    });
-    const { cache } = renderSettings();
-
-    await addModelAndSave('New-Model');
-
     await waitFor(() => expect(cache.get('providers')?.data?.[0].models).toEqual(models));
+    if (mounted) expect(screen.getByTestId('available-models')).toHaveTextContent('New-Model');
+    expect(updateConfigMock).not.toHaveBeenCalled();
   });
 
-  it('removes a deleted model from the shared model selector after saving', async () => {
-    const initial = makeStatus();
-    initial.models.items = ['Qwen3.5-35B-A3B', 'Removed-Model'];
-    statusMock.mockResolvedValue(initial);
-    listProvidersMock.mockResolvedValue([makeProvider(initial.models.items)]);
-    updateConfigMock.mockImplementation(async () => {
-      listProvidersMock.mockResolvedValue([makeProvider()]);
-      return { applied: true, restarted: true, state: makeStatus() };
-    });
+  it('keeps applied models selectable while a fetched catalog waits for active tasks', async () => {
+    syncCatalogMock.mockResolvedValue(
+      makeCatalog(undefined, {
+        phase: 'pending',
+        fetchedCatalogRevision: 2,
+        desiredRevision: 2,
+        hasPending: true,
+        activeTasks: 2,
+      })
+    );
     renderSettings(true);
-    await waitFor(() => expect(screen.getByTestId('available-models')).toHaveTextContent('Removed-Model'));
-
-    fireEvent.click(screen.getAllByRole('button', { name: 'settings.baitong.models.remove' })[1]);
-    fireEvent.click(screen.getByRole('button', { name: 'settings.baitong.advanced.save' }));
-
-    await waitFor(() => expect(screen.getByTestId('available-models')).not.toHaveTextContent('Removed-Model'));
-  });
-
-  it('keeps the model selector unchanged when configuration saving fails', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    updateConfigMock.mockRejectedValue(new Error('config write failed'));
-    renderSettings(true);
-    await waitFor(() => expect(screen.getByTestId('available-models')).toHaveTextContent('Qwen3.5-35B-A3B'));
-
-    await addModelAndSave('Unsaved-Model');
-
-    await waitFor(() => expect(Message.error).toHaveBeenCalledWith('settings.baitong.errors.save'));
-    expect(screen.getByTestId('available-models')).not.toHaveTextContent('Unsaved-Model');
-    expect(Message.success).not.toHaveBeenCalled();
-  });
-
-  it('reports a provider refresh failure separately from a successful configuration save', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const next = makeStatus();
-    next.models.items = ['Qwen3.5-35B-A3B', 'New-Model'];
-    updateConfigMock.mockImplementation(async () => {
-      listProvidersMock.mockRejectedValue(new Error('provider query failed'));
-      return { applied: true, restarted: true, state: next };
-    });
-    renderSettings(true);
-    await waitFor(() => expect(screen.getByTestId('available-models')).toHaveTextContent('Qwen3.5-35B-A3B'));
-
-    await addModelAndSave('New-Model');
-
-    await waitFor(() => expect(Message.warning).toHaveBeenCalledWith('settings.baitong.errors.providerRefresh'));
-    expect(Message.success).toHaveBeenCalledWith('settings.baitong.toast.restarted');
-    expect(Message.error).not.toHaveBeenCalled();
+    await screen.findByTestId('available-models');
+    fireEvent.click(await screen.findByRole('button', { name: 'settings.baitong.catalog.sync' }));
+    await screen.findByText('settings.baitong.catalog.pending');
     expect(screen.getByTestId('available-models')).toHaveTextContent('Qwen3.5-35B-A3B');
+    expect(screen.getByText(/settings.baitong.catalog.fetched v2/)).toBeInTheDocument();
+  });
+
+  it('deleting a personal override explains fallback and updates the shared model cache', async () => {
+    catalogMock.mockResolvedValue(
+      makeCatalog(undefined, { effective: [{ ...makeCatalog().effective[0], source: 'both' }] })
+    );
+    const confirm = vi.spyOn(Modal, 'confirm').mockImplementation(() => ({}) as never);
+    deletePersonalMock.mockImplementation(async () => {
+      listProvidersMock.mockResolvedValue([makeProvider()]);
+      return makeCatalog(undefined, {
+        personal: [],
+        effective: [{ ...makeCatalog().effective[0], source: 'public', personalId: null }],
+        appliedRevision: 2,
+      });
+    });
+    renderSettings(true);
+    fireEvent.click(await screen.findByRole('button', { name: 'common.delete' }));
+    expect(confirm.mock.calls[0][0].content).toBe('settings.baitong.catalog.deleteFallback');
+    await (
+      await import('@testing-library/react')
+    ).act(async () => {
+      await confirm.mock.calls[0][0].onOk?.();
+    });
+    await screen.findByText('settings.baitong.catalog.readonly');
+    expect(deletePersonalMock).toHaveBeenCalledWith({ id: 'Qwen3.5-35B-A3B', expectedPersonalRevision: 1 });
+  });
+
+  it('keeps models and editor input when personal saving fails', async () => {
+    createPersonalMock.mockRejectedValue(new Error('storage failed'));
+    renderSettings(true);
+    await addModelAndSave('Unsaved-Model');
+    await screen.findByText('settings.baitong.catalog.saveFailed');
+    expect(screen.getByDisplayValue('Unsaved-Model')).toBeInTheDocument();
+    expect(screen.getByTestId('available-models')).not.toHaveTextContent('Unsaved-Model');
+  });
+
+  it('reports provider refresh failure separately after an applied personal save', async () => {
+    createPersonalMock.mockImplementation(async () => {
+      listProvidersMock.mockRejectedValue(new Error('provider query failed'));
+      return makeCatalog(['Qwen3.5-35B-A3B', 'New-Model'], { appliedRevision: 2 });
+    });
+    renderSettings();
+    await screen.findByRole('button', { name: 'settings.baitong.catalog.add' });
+    await addModelAndSave('New-Model');
+    await waitFor(() => expect(Message.warning).toHaveBeenCalledWith('settings.baitong.errors.providerRefresh'));
+    await waitFor(() =>
+      expect(screen.queryByRole('textbox', { name: 'settings.baitong.catalog.modelId' })).not.toBeInTheDocument()
+    );
+    expect(Message.error).not.toHaveBeenCalled();
+  });
+
+  it('shows a failed sync without removing the applied personal list', async () => {
+    syncCatalogMock.mockRejectedValue(new Error('offline'));
+    renderSettings();
+    fireEvent.click(await screen.findByRole('button', { name: 'settings.baitong.catalog.sync' }));
+    await waitFor(() => expect(Message.error).toHaveBeenCalledWith('settings.baitong.catalog.syncFailed'));
+    expect(screen.getByText('Qwen3.5-35B-A3B', { selector: '.text-12px' })).toBeInTheDocument();
   });
 });

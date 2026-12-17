@@ -1579,6 +1579,57 @@
       "refreshed": "Cookie refreshed",
       "tested": "Connection OK",
       "written": "opencode config written"
+    },
+    "catalog": {
+      "title": "公共模型目錄",
+      "startup": "啟動時自動檢查，也可立即同步。",
+      "sync": "立即同步",
+      "syncFailed": "無法確認目錄同步結果，目前模型和待套用變更已保留；可重試核對結果。",
+      "applied": "已生效",
+      "fetched": "已取得",
+      "pending": "變更已儲存，全部百通工作結束且服務可用後自動套用。目前可選模型維持不變。",
+      "available": "可用模型",
+      "mergeHint": "相同 ID 合併顯示，個人參數優先。",
+      "add": "新增個人模型",
+      "edit": "編輯個人模型",
+      "search": "搜尋模型",
+      "name": "顯示名稱",
+      "origin": "來源",
+      "kind": "用途",
+      "thinking": "強制思考",
+      "actions": "操作",
+      "readonly": "唯讀",
+      "empty": "暫無可用模型，請新增個人模型或同步公共目錄。",
+      "personalHint": "公共模型唯讀；刪除個人設定後，若公共來源仍在則恢復管理員參數。",
+      "modelId": "模型 ID",
+      "description": "說明",
+      "saveFailed": "無法確認儲存結果，輸入已保留。請重新整理目錄核對後再重試。",
+      "deleteTitle": "刪除個人設定",
+      "deleteFallback": "公共模型仍在，工作結束後恢復管理員參數。",
+      "deleteLast": "沒有公共來源，工作結束後此模型將從可選清單移除，歷史保留。",
+      "defaultModel": "預設模型",
+      "visionSelection": "目前視覺模型",
+      "unavailable": "模型已下架，請重新選擇後繼續。歷史和未傳送內容已保留。",
+      "phase": {
+        "idle": "尚未檢查",
+        "checking": "檢查中",
+        "pending": "待套用",
+        "applying": "套用中",
+        "ready": "已是最新",
+        "failed": "同步失敗"
+      },
+      "source": {
+        "all": "全部",
+        "public": "公共",
+        "personal": "個人",
+        "both": "公共＋個人"
+      },
+      "kindValue": {
+        "chat": "對話模型",
+        "vision": "視覺模型"
+      },
+      "deletePending": "個人設定將移除；套用時若公共目錄仍有此 ID 則使用管理員參數，否則不再可用，歷史保留。",
+      "referenceUnavailable": "所選模型無法使用，請重新選擇後繼續。歷史和未傳送內容已保留。"
     }
   },
   "plugins": {

@@ -114,6 +114,8 @@ import type {
   BaitongLogsResult,
   BaitongRefreshResult,
   BaitongStatus,
+  BaitongCatalogStatus,
+  BaitongPersonalModelWrite,
 } from '../types/baitong';
 import {
   buildCreateConversationBody,
@@ -2826,6 +2828,17 @@ export const team = {
 // control plane or the 8102 model service directly.
 // ---------------------------------------------------------------------------
 export const baitong = {
+  catalog: httpGet<BaitongCatalogStatus, void>('/api/baitong/model-catalog'),
+  syncCatalog: httpPost<BaitongCatalogStatus, void>('/api/baitong/model-catalog/sync'),
+  createPersonalModel: httpPost<BaitongCatalogStatus, BaitongPersonalModelWrite>('/api/baitong/personal-models'),
+  updatePersonalModel: httpPut<BaitongCatalogStatus, BaitongPersonalModelWrite & { id: string }>(
+    (p) => `/api/baitong/personal-models/${encodeURIComponent(p.id)}`,
+    ({ id: _id, ...body }) => body
+  ),
+  deletePersonalModel: httpDelete<BaitongCatalogStatus, { id: string; expectedPersonalRevision: number }>(
+    (p) => `/api/baitong/personal-models/${encodeURIComponent(p.id)}`,
+    (p) => ({ expectedPersonalRevision: p.expectedPersonalRevision })
+  ),
   status: httpGet<BaitongStatus, void>('/api/baitong/status'),
   login: httpPost<BaitongStatus, BaitongLoginParams>('/api/baitong/auth/login'),
   refreshSession: httpPost<BaitongRefreshResult, void>('/api/baitong/session/refresh'),

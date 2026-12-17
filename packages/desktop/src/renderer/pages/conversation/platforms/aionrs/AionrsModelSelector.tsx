@@ -73,7 +73,8 @@ const AionrsModelSelector: React.FC<{
 
   const label = getModelDisplayLabel({
     selected_value: current_model?.use_model,
-    selectedLabel: current_model?.use_model || '',
+    selectedLabel:
+      current_model?.model_settings?.[current_model?.use_model || '']?.display_name || current_model?.use_model || '',
     defaultModelLabel,
     fallbackLabel: t('conversation.welcome.selectModel'),
   });
@@ -96,7 +97,7 @@ const AionrsModelSelector: React.FC<{
       models: models.map((modelName) => {
         const id = compositeId(provider.id, modelName);
         modelLookup.set(id, { provider, modelName });
-        return { id, label: modelName };
+        return { id, label: provider.model_settings?.[modelName]?.display_name || modelName };
       }),
     });
   }

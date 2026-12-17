@@ -1,15 +1,20 @@
 import { ipcBridge } from '@/common';
 import { GOOGLE_AUTH_PROVIDER_ID } from '@/common/config/constants';
 import type { IProvider } from '@/common/config/storage';
+import { baitong } from '@/common/adapter/ipcBridge';
+import type { BaitongCatalogStatus } from '@/common/types/baitong';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import useSWR, { type SWRConfiguration } from 'swr';
+import useSWR, { useSWRConfig, type SWRConfiguration } from 'swr';
 import { useGoogleAuthModels } from './useGoogleAuthModels';
 import { hasSpecificModelCapability } from '@/renderer/utils/model/modelCapabilities';
 
 export interface ModelProviderListResult {
   providers: IProvider[];
   getAvailableModels: (provider: IProvider) => string[];
-  formatModelLabel: (provider: { platform?: string } | undefined, modelName?: string) => string;
+  formatModelLabel: (
+    provider: Pick<IProvider, 'platform' | 'model_settings'> | undefined,
+    modelName?: string
+  ) => string;
 }
 
 export const PROVIDERS_SWR_KEY = 'providers';
@@ -26,8 +31,30 @@ export const fetchProviders = async (): Promise<IProvider[]> => {
   return (await ipcBridge.mode.listProviders.invoke()) ?? [];
 };
 
+export const BAITONG_CATALOG_SWR_KEY = 'baitong-model-catalog';
+export const useBaitongCatalogStatus = () =>
+  useSWR<BaitongCatalogStatus>(BAITONG_CATALOG_SWR_KEY, () => baitong.catalog.invoke(), {
+    refreshInterval: 2000,
+    revalidateOnFocus: false,
+    shouldRetryOnError: false,
+  });
 export const useProvidersQuery = () => {
-  return useSWR<IProvider[]>(PROVIDERS_SWR_KEY, fetchProviders, PROVIDERS_SWR_OPTIONS);
+  const result = useSWR<IProvider[]>(PROVIDERS_SWR_KEY, fetchProviders, PROVIDERS_SWR_OPTIONS);
+  const { data: catalog } = useBaitongCatalogStatus();
+  const { mutate } = useSWRConfig();
+  const applied = useRef<string | null>(null);
+  useEffect(() => {
+    if (!catalog || catalog.appliedRevision === 0) return;
+    const key = `${catalog.source}:${catalog.appliedRevision}`;
+    if (applied.current === key) return;
+    applied.current = key;
+    // Only local status is observed here; public network synchronization stays
+    // startup/manual. Explicit data also updates unmounted provider consumers.
+    void mutate(PROVIDERS_SWR_KEY, fetchProviders(), { revalidate: false }).catch(() => {
+      applied.current = null;
+    });
+  }, [catalog?.source, catalog?.appliedRevision, mutate]);
+  return result;
 };
 
 /**
@@ -93,10 +120,13 @@ export const useModelProviderList = (): ModelProviderListResult => {
     return list.filter((p) => getAvailableModels(p).length > 0);
   }, [getAvailableModels, isGoogleAuth, modelConfig]);
 
-  const formatModelLabel = useCallback((_provider: { platform?: string } | undefined, modelName?: string) => {
-    if (!modelName) return '';
-    return modelName;
-  }, []);
+  const formatModelLabel = useCallback(
+    (provider: Pick<IProvider, 'platform' | 'model_settings'> | undefined, modelName?: string) => {
+      if (!modelName) return '';
+      return provider?.model_settings?.[modelName]?.display_name || modelName;
+    },
+    []
+  );
 
   return { providers, getAvailableModels, formatModelLabel };
 };

@@ -1577,6 +1577,57 @@
       "refreshed": "Cookie refreshed",
       "tested": "Connection OK",
       "written": "opencode config written"
+    },
+    "catalog": {
+      "title": "Public model catalog",
+      "startup": "Check automatically at startup; sync now whenever needed.",
+      "sync": "Sync now",
+      "syncFailed": "Catalog sync could not be confirmed. Current models and pending changes are retained. Retry to check the result.",
+      "applied": "Applied",
+      "fetched": "Fetched",
+      "pending": "Changes are saved. They will apply automatically after all Baitong tasks finish and the service is available. Current selectable models remain unchanged.",
+      "available": "Available models",
+      "mergeHint": "Matching IDs appear once. Personal settings take priority.",
+      "add": "Add personal model",
+      "edit": "Edit personal model",
+      "search": "Search models",
+      "name": "Display name",
+      "origin": "Source",
+      "kind": "Purpose",
+      "thinking": "Force thinking",
+      "actions": "Actions",
+      "readonly": "Read only",
+      "empty": "No available models. Add a personal model or sync the public catalog.",
+      "personalHint": "Public models are read only. Removing a personal override restores public settings if that public model still exists.",
+      "modelId": "Model ID",
+      "description": "Description",
+      "saveFailed": "Save could not be confirmed. Input is retained. Refresh the catalog and check before retrying.",
+      "deleteTitle": "Remove personal settings",
+      "deleteFallback": "The public model remains. Its administrator settings will apply after pending tasks finish.",
+      "deleteLast": "No public source remains. This model will leave the available list after pending tasks finish. History is retained.",
+      "defaultModel": "Default model",
+      "visionSelection": "Selected vision model",
+      "unavailable": "This model has been withdrawn. Select another model to continue. History and unsent input are retained.",
+      "phase": {
+        "idle": "Not checked",
+        "checking": "Checking",
+        "pending": "Pending application",
+        "applying": "Applying",
+        "ready": "Up to date",
+        "failed": "Sync failed"
+      },
+      "source": {
+        "all": "All",
+        "public": "Public",
+        "personal": "Personal",
+        "both": "Public + personal"
+      },
+      "kindValue": {
+        "chat": "Chat",
+        "vision": "Vision"
+      },
+      "deletePending": "The personal record will be removed. When applied, use public settings if this ID is still published; otherwise remove it from available models. History is retained.",
+      "referenceUnavailable": "The selected model is unavailable. Choose another model to continue. History and unsent input are retained."
     }
   },
   "plugins": {

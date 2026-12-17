@@ -112,6 +112,22 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
       return;
     }
 
+    if (current_model?.id === '') {
+      Message.warning(t('settings.baitong.catalog.referenceUnavailable'));
+      return;
+    }
+    if (current_model?.id === 'baitong-builtin' || current_model?.platform === 'baitong') {
+      try {
+        const catalog = await ipcBridge.baitong.catalog.invoke();
+        if (!catalog.effective.some((m) => m.modelId === current_model.use_model)) {
+          Message.warning(t('settings.baitong.catalog.unavailable'));
+          return;
+        }
+      } catch {
+        Message.error(t('settings.baitong.catalog.syncFailed'));
+        return;
+      }
+    }
     const isCustomWorkspace = !!dir;
     const finalWorkspace = dir || '';
 

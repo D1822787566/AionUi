@@ -11,6 +11,37 @@ export type BaitongSessionState = 'authenticated' | 'expired' | 'unknown';
 export type BaitongCookieState = 'valid' | 'expired' | 'unknown';
 export type BaitongEnterpriseState = 'deferred';
 
+export type BaitongModelDefinition = {
+  modelId: string;
+  displayName: string;
+  kind: 'chat' | 'vision';
+  thinking: boolean;
+  description: string;
+};
+export type BaitongPersonalModel = BaitongModelDefinition & { id: string };
+export type BaitongEffectiveModel = BaitongModelDefinition & {
+  source: 'public' | 'personal' | 'both';
+  personalId: string | null;
+};
+export type BaitongCatalogStatus = {
+  source: string;
+  phase: 'idle' | 'checking' | 'pending' | 'applying' | 'ready' | 'failed';
+  fetchedCatalogRevision: number | null;
+  appliedCatalogRevision: number | null;
+  desiredRevision: number;
+  appliedRevision: number;
+  personalRevision: number;
+  lastCheckedAt: string | null;
+  lastAppliedAt: string | null;
+  personal: BaitongPersonalModel[];
+  effective: BaitongEffectiveModel[];
+  hasPending: boolean;
+  activeTasks: number;
+  errorCode: string | null;
+  failureStage: string | null;
+};
+export type BaitongPersonalModelWrite = BaitongModelDefinition & { expectedPersonalRevision: number };
+
 export type BaitongAdapterStatus = {
   state: BaitongAdapterState;
   host: string;

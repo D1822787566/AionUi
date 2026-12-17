@@ -595,6 +595,27 @@ describe('GuidPage', () => {
     });
   });
 
+  it('keeps an unavailable assistant default as a reference and never replaces it with the first model', async () => {
+    swrMock.useSWRMock.mockReturnValue({ data: assistantDetailFixture });
+    resolveGuidAssistantDefaultsMock.mockReturnValue({
+      modelId: 'Withdrawn-A',
+      disabledBuiltinSkillIds: [],
+      skillIds: [],
+      mcpIds: [],
+    });
+    modelSelectionMock.modelList = [
+      { id: 'baitong-builtin', name: 'Baitong', models: ['B'], use_model: 'B', enabled: true },
+    ];
+    render(<GuidPage />);
+    await vi.waitFor(() =>
+      expect(modelSelectionMock.setCurrentModel).toHaveBeenCalledWith(
+        expect.objectContaining({ id: '', use_model: 'Withdrawn-A' }),
+        { persistPreference: false }
+      )
+    );
+    expect(modelSelectionMock.resetCurrentModel).not.toHaveBeenCalled();
+  });
+
   it('applies an aionrs assistant default model after provider models load', async () => {
     swrMock.useSWRMock.mockReturnValue({ data: assistantDetailFixture });
     resolveGuidAssistantDefaultsMock.mockReturnValue({

@@ -33,9 +33,13 @@ const isModelKeyAvailable = (key: string | null, providers?: IProvider[]) => {
 type ProviderAgentKey = 'aionrs';
 
 export type GuidModelSelectionResult = {
+  isLoaded: boolean;
   modelList: IProvider[];
   isGoogleAuth: boolean;
-  formatGeminiModelLabel: (provider: { platform?: string } | undefined, modelName?: string) => string;
+  formatGeminiModelLabel: (
+    provider: { platform?: string; model_settings?: IProvider['model_settings'] } | undefined,
+    modelName?: string
+  ) => string;
   current_model: TProviderWithModel | undefined;
   setCurrentModel: (model_info: TProviderWithModel, options?: { persistPreference?: boolean }) => Promise<void>;
   resetCurrentModel: (options?: { persistPreference?: boolean }) => Promise<void>;
@@ -56,10 +60,13 @@ export const useGuidModelSelection = (agentKey: ProviderAgentKey = 'aionrs'): Gu
     return allProviders.filter(hasAvailableModels);
   }, [modelConfig]);
 
-  const formatGeminiModelLabel = useCallback((_provider: { platform?: string } | undefined, modelName?: string) => {
-    if (!modelName) return '';
-    return modelName;
-  }, []);
+  const formatGeminiModelLabel = useCallback(
+    (provider: { platform?: string; model_settings?: IProvider['model_settings'] } | undefined, modelName?: string) => {
+      if (!modelName) return '';
+      return provider?.model_settings?.[modelName]?.display_name || modelName;
+    },
+    []
+  );
 
   const [current_model, _setCurrentModel] = useState<TProviderWithModel>();
   const selectedModelKeyRef = useRef<string | null>(null);
@@ -109,6 +116,9 @@ export const useGuidModelSelection = (agentKey: ProviderAgentKey = 'aionrs'): Gu
         }
         return;
       }
+      // A missing Baitong reference must stay visible until the user chooses.
+      if (current_model?.id === '' || current_model?.id === 'baitong-builtin' || current_model?.platform === 'baitong')
+        return;
       await resetCurrentModel();
     };
 
@@ -117,6 +127,7 @@ export const useGuidModelSelection = (agentKey: ProviderAgentKey = 'aionrs'): Gu
     });
   }, [agentKey, current_model?.id, current_model?.use_model, modelList, resetCurrentModel]);
   return {
+    isLoaded: modelConfig !== undefined,
     modelList,
     isGoogleAuth,
     formatGeminiModelLabel,

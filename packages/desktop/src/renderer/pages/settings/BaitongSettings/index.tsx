@@ -16,7 +16,7 @@ import { baitong } from '@/common/adapter/ipcBridge';
 import { isBackendHttpError } from '@/common/adapter/httpBridge';
 import type { BaitongConfigUpdate, BaitongStatus } from '@/common/types/baitong';
 import { BAITONG_ERROR_CODES } from '@/common/types/baitong';
-import { Button, Input, InputNumber, Message, Radio, Spin, Switch, Tag } from '@arco-design/web-react';
+import { Button, Input, InputNumber, Message, Radio, Spin, Switch, Select } from '@arco-design/web-react';
 import { Copy, FolderOpen, Play, Refresh, SettingTwo } from '@icon-park/react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +26,7 @@ import { fetchProviders, PROVIDERS_SWR_KEY } from '@renderer/hooks/agent/useMode
 import { useSWRConfig } from 'swr';
 import SettingsPageHeader from '../components/SettingsPageHeader';
 import SettingsPageWrapper from '../components/SettingsPageWrapper';
+import ModelCatalogPanel from './ModelCatalogPanel';
 
 type Draft = {
   models: string[];
@@ -57,10 +58,10 @@ const emptyDraft: Draft = {
 
 const draftFromStatus = (status: BaitongStatus): Draft => ({
   models: status.models.items,
-  defaultModel: status.models.default ?? status.models.items[0] ?? null,
+  defaultModel: status.models.default ?? null,
   thinking: status.models.thinking,
   visionModels: status.models.vision.items,
-  visionModel: status.models.vision.selected ?? status.models.vision.items[0] ?? null,
+  visionModel: status.models.vision.selected ?? null,
   visionMcpEnabled: status.models.vision_mcp_enabled,
   port: status.config.port,
   bindMode: status.config.bind_mode === 'lan' ? 'lan' : 'local',
@@ -155,8 +156,6 @@ const BaitongSettings: React.FC = () => {
   const [busy, setBusy] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [newModel, setNewModel] = useState('');
-  const [newVisionModel, setNewVisionModel] = useState('');
   const [logs, setLogs] = useState<{ entries: Record<string, unknown>[]; path: string } | null>(null);
   const [logsError, setLogsError] = useState<string | null>(null);
   const [snippet, setSnippet] = useState<string>('');
@@ -176,6 +175,25 @@ const BaitongSettings: React.FC = () => {
     },
     [mutate, t]
   );
+
+  const refreshCatalogProjection = useCallback(async () => {
+    const next = await baitong.status.invoke();
+    setStatus(next);
+    const applied = draftFromStatus(next);
+    setDraft((previous) => ({
+      ...previous,
+      models: applied.models,
+      thinking: applied.thinking,
+      visionModels: applied.visionModels,
+      defaultModel: applied.defaultModel,
+      visionModel: applied.visionModel,
+    }));
+    try {
+      await mutate(PROVIDERS_SWR_KEY, fetchProviders(), { revalidate: false });
+    } catch {
+      Message.warning(t('settings.baitong.errors.providerRefresh'));
+    }
+  }, [mutate, t]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -277,11 +295,8 @@ const BaitongSettings: React.FC = () => {
     setBusy('save');
 
     const update: BaitongConfigUpdate = {
-      models: draft.models,
-      default_model: draft.defaultModel ?? undefined,
-      thinking_models: draft.thinking,
-      vision_models: draft.visionModels,
-      vision_model: draft.visionModel ?? undefined,
+      default_model: draft.defaultModel ?? '',
+      vision_model: draft.visionModel ?? '',
       vision_mcp_enabled: draft.visionMcpEnabled,
       port: draft.port,
       bind_mode: draft.bindMode,
@@ -370,70 +385,6 @@ const BaitongSettings: React.FC = () => {
     },
     [t]
   );
-
-  const addModel = useCallback(() => {
-    const name = newModel.trim();
-    if (!name) return;
-    setDraft((prev) =>
-      prev.models.includes(name)
-        ? prev
-        : {
-            ...prev,
-            models: [...prev.models, name],
-            defaultModel: prev.defaultModel ?? name,
-          }
-    );
-    setNewModel('');
-  }, [newModel]);
-
-  const removeModel = useCallback((name: string) => {
-    setDraft((prev) => {
-      const models = prev.models.filter((item) => item !== name);
-      return {
-        ...prev,
-        models,
-        thinking: prev.thinking.filter((item) => item !== name),
-        defaultModel: prev.defaultModel === name ? (models[0] ?? null) : prev.defaultModel,
-      };
-    });
-  }, []);
-
-  const toggleThinking = useCallback((name: string, enabled: boolean) => {
-    setDraft((prev) => ({
-      ...prev,
-      thinking: enabled
-        ? prev.thinking.includes(name)
-          ? prev.thinking
-          : [...prev.thinking, name]
-        : prev.thinking.filter((item) => item !== name),
-    }));
-  }, []);
-
-  const addVisionModel = useCallback(() => {
-    const name = newVisionModel.trim();
-    if (!name) return;
-    setDraft((prev) =>
-      prev.visionModels.includes(name)
-        ? prev
-        : {
-            ...prev,
-            visionModels: [...prev.visionModels, name],
-            visionModel: prev.visionModel ?? name,
-          }
-    );
-    setNewVisionModel('');
-  }, [newVisionModel]);
-
-  const removeVisionModel = useCallback((name: string) => {
-    setDraft((prev) => {
-      const visionModels = prev.visionModels.filter((item) => item !== name);
-      return {
-        ...prev,
-        visionModels,
-        visionModel: prev.visionModel === name ? (visionModels[0] ?? null) : prev.visionModel,
-      };
-    });
-  }, []);
 
   const dirty = useMemo(() => (status ? isDraftDirty(draft, status) : false), [draft, status]);
 
@@ -637,113 +588,25 @@ const BaitongSettings: React.FC = () => {
         </Panel>
       </section>
 
+      <ModelCatalogPanel onApplied={refreshCatalogProjection} />
       <section className='mt-24px'>
-        <SectionTitle title={t('settings.baitong.models.title')} hint={t('settings.baitong.models.hint')} />
-        <Panel>
-          <table className='w-full border-collapse text-13px'>
-            <thead>
-              <tr className='text-left text-12px text-t-tertiary'>
-                <th className='px-16px py-10px font-400'>{t('settings.baitong.models.name')}</th>
-                <th className='w-150px px-8px py-10px font-400'>{t('settings.baitong.models.tags')}</th>
-                <th className='w-110px px-8px py-10px font-400'>{t('settings.baitong.models.thinkingColumn')}</th>
-                <th className='w-160px px-16px py-10px text-right font-400'>{t('settings.baitong.models.actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {draft.models.length === 0 && (
-                <tr>
-                  <td colSpan={4} className='px-16px py-16px text-13px text-t-tertiary'>
-                    {t('settings.baitong.models.empty')}
-                  </td>
-                </tr>
-              )}
-              {draft.models.map((model) => {
-                const isDefault = draft.defaultModel === model;
-                const isThinking = draft.thinking.includes(model);
-                return (
-                  <tr key={model} className='border-t border-solid border-[var(--border-light)]'>
-                    <td className='px-16px py-10px text-t-primary'>{model}</td>
-                    <td className='px-8px py-10px'>
-                      <div className='flex flex-wrap gap-4px'>
-                        {isDefault && <Tag color='blue'>{t('settings.baitong.models.tagDefault')}</Tag>}
-                        {isThinking && <Tag color='purple'>{t('settings.baitong.models.tagThinking')}</Tag>}
-                        {!isDefault && !isThinking && <Tag>{t('settings.baitong.models.tagModel')}</Tag>}
-                      </div>
-                    </td>
-                    <td className='px-8px py-10px'>
-                      <Switch
-                        checked={isThinking}
-                        onChange={(checked) => toggleThinking(model, checked)}
-                        aria-label={t('settings.baitong.models.thinkingColumn')}
-                      />
-                    </td>
-                    <td className='px-16px py-10px text-right'>
-                      <Button
-                        type='text'
-                        size='mini'
-                        disabled={isDefault}
-                        onClick={() => setDraft((p) => ({ ...p, defaultModel: model }))}
-                      >
-                        {t('settings.baitong.models.setDefault')}
-                      </Button>
-                      <Button type='text' size='mini' status='danger' onClick={() => removeModel(model)}>
-                        {t('settings.baitong.models.remove')}
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-
-          <div className='flex flex-wrap gap-8px border-t border-solid border-[var(--border-light)] px-16px py-12px'>
-            <Input
-              className='max-w-320px flex-1'
-              value={newModel}
-              placeholder={t('settings.baitong.models.addPlaceholder')}
-              onChange={setNewModel}
-              onPressEnter={addModel}
-            />
-            <Button onClick={addModel}>{t('settings.baitong.models.add')}</Button>
-          </div>
-        </Panel>
-        <p className='m-0 mt-8px text-12px leading-relaxed text-t-tertiary'>
-          {t('settings.baitong.models.removeNote')}
-        </p>
-      </section>
-
-      <section className='mt-24px'>
-        <SectionTitle title={t('settings.baitong.vision.title')} hint={t('settings.baitong.vision.hint')} />
         <Panel className='p-16px'>
-          <div className='flex flex-wrap items-center gap-8px'>
-            <span className='text-13px text-t-secondary'>{t('settings.baitong.vision.current')}</span>
-            {draft.visionModels.length === 0 ? (
-              <span className='text-13px text-t-tertiary'>{t('settings.baitong.vision.empty')}</span>
-            ) : (
-              draft.visionModels.map((model) => (
-                <Tag
-                  key={model}
-                  color={draft.visionModel === model ? 'blue' : undefined}
-                  closable
-                  onClose={() => removeVisionModel(model)}
-                  className='cursor-pointer'
-                  onClick={() => setDraft((p) => ({ ...p, visionModel: model }))}
-                >
-                  {model}
-                </Tag>
-              ))
-            )}
+          <div className='mb-8px text-13px text-t-secondary'>{t('settings.baitong.catalog.defaultModel')}</div>
+          <Select
+            value={draft.defaultModel ?? ''}
+            allowClear
+            onChange={(value) => setDraft((p) => ({ ...p, defaultModel: value ?? null }))}
+            options={draft.models.map((model) => ({ value: model, label: model }))}
+          />
+          <div className='mt-16px mb-8px text-13px text-t-secondary'>
+            {t('settings.baitong.catalog.visionSelection')}
           </div>
-          <div className='mt-12px flex flex-wrap gap-8px'>
-            <Input
-              className='max-w-320px flex-1'
-              value={newVisionModel}
-              placeholder={t('settings.baitong.vision.addPlaceholder')}
-              onChange={setNewVisionModel}
-              onPressEnter={addVisionModel}
-            />
-            <Button onClick={addVisionModel}>{t('settings.baitong.vision.add')}</Button>
-          </div>
+          <Select
+            value={draft.visionModel ?? ''}
+            allowClear
+            onChange={(value) => setDraft((p) => ({ ...p, visionModel: value ?? null }))}
+            options={draft.visionModels.map((model) => ({ value: model, label: model }))}
+          />
         </Panel>
       </section>
 

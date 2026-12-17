@@ -300,6 +300,14 @@ const AionrsSendBox: React.FC<{
         throw new Error('No model selected');
       }
 
+      if (current_model.id === 'baitong-builtin' || current_model.platform === 'baitong') {
+        const catalog = await ipcBridge.baitong.catalog.invoke();
+        if (!catalog.effective.some((m) => m.modelId === current_model.use_model)) {
+          Message.warning(t('settings.baitong.catalog.unavailable'));
+          throw new Error('BAITONG_MODEL_UNAVAILABLE');
+        }
+      }
+
       // The message body is plain user text; the backend resolves each
       // ChatFileRef to an absolute path and injects the [[AION_FILES]] marker at
       // the send edge — the front-end no longer builds paths nor the marker.
@@ -357,6 +365,8 @@ const AionrsSendBox: React.FC<{
       checkAndUpdateTitle,
       conversation_id,
       current_model?.use_model,
+      current_model?.id,
+      current_model?.platform,
       markSendAccepted,
       markSendFailed,
       markSendStarted,
