@@ -54,7 +54,32 @@ export const useProvidersQuery = () => {
       applied.current = null;
     });
   }, [catalog?.source, catalog?.appliedRevision, mutate]);
-  return result;
+  // The provider row is written during the prepare phase. A newly mounted
+  // selector must still show the verified applied catalog until final commit,
+  // including when recovery leaves a prepared provider row in the database.
+  const data = useMemo(
+    () =>
+      result.data?.map((provider) => {
+        if (provider.id !== 'baitong-builtin' && provider.platform !== 'baitong') return provider;
+        const effective = catalog?.effective ?? [];
+        return {
+          ...provider,
+          models: effective.map((model) => model.modelId),
+          model_settings: Object.fromEntries(
+            effective.map((model) => [
+              model.modelId,
+              {
+                image_input: 'supported' as const,
+                ...provider.model_settings?.[model.modelId],
+                display_name: model.displayName || undefined,
+              },
+            ])
+          ),
+        };
+      }),
+    [result.data, catalog?.effective]
+  );
+  return { ...result, data };
 };
 
 /**

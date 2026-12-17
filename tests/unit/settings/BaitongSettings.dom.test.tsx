@@ -390,6 +390,25 @@ describe('BaitongSettings', () => {
     expect(screen.getByText(/settings.baitong.catalog.fetched v2/)).toBeInTheDocument();
   });
 
+  it('never exposes a prepared provider row as selectable before the applied catalog commits', async () => {
+    syncCatalogMock.mockImplementation(async () => {
+      listProvidersMock.mockResolvedValue([makeProvider(['Unconfirmed-Candidate'])]);
+      return makeCatalog(undefined, {
+        phase: 'failed',
+        hasPending: true,
+        desiredRevision: 2,
+        failureStage: 'apply',
+        errorCode: 'BAITONG_CATALOG_RECOVERY_REQUIRED',
+      });
+    });
+    const { cache } = renderSettings(true);
+    await waitFor(() => expect(screen.getByTestId('available-models')).toHaveTextContent('Qwen3.5-35B-A3B'));
+    fireEvent.click(await screen.findByRole('button', { name: 'settings.baitong.catalog.sync' }));
+    await waitFor(() => expect(cache.get('providers')?.data?.[0].models).toEqual(['Unconfirmed-Candidate']));
+    expect(screen.getByTestId('available-models')).toHaveTextContent('Qwen3.5-35B-A3B');
+    expect(screen.getByTestId('available-models')).not.toHaveTextContent('Unconfirmed-Candidate');
+  });
+
   it('deleting a personal override explains fallback and updates the shared model cache', async () => {
     catalogMock.mockResolvedValue(
       makeCatalog(undefined, { effective: [{ ...makeCatalog().effective[0], source: 'both' }] })
