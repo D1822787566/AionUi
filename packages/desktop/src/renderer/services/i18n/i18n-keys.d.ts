@@ -2027,6 +2027,7 @@ export type I18nKey =
   | 'settings.baitong.errors.conflict'
   | 'settings.baitong.errors.load'
   | 'settings.baitong.errors.network'
+  | 'settings.baitong.errors.providerRefresh'
   | 'settings.baitong.errors.refreshCredentials'
   | 'settings.baitong.errors.refreshFailed'
   | 'settings.baitong.errors.save'

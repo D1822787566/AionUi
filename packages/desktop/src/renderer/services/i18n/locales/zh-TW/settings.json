@@ -1563,6 +1563,7 @@
       "snippet": "MCP snippet"
     },
     "errors": {
+      "providerRefresh": "模型清單重新整理失敗，請重新開啟此頁面再試。",
       "load": "Could not read Baitong status. Check that AionCore is running.",
       "save": "Failed to save configuration.",
       "conflict": "Configuration changed elsewhere. Refresh and try again.",

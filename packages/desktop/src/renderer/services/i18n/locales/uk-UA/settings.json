@@ -1576,6 +1576,7 @@
       "snippet": "MCP snippet"
     },
     "errors": {
+      "providerRefresh": "Не вдалося оновити список моделей. Відкрийте цю сторінку знову, щоб повторити спробу.",
       "load": "Could not read Baitong status. Check that AionCore is running.",
       "save": "Failed to save configuration.",
       "conflict": "Configuration changed elsewhere. Refresh and try again.",

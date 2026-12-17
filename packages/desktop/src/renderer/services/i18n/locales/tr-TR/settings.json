@@ -1561,6 +1561,7 @@
       "snippet": "MCP snippet"
     },
     "errors": {
+      "providerRefresh": "Model listesi yenilenemedi. Yeniden denemek için bu sayfayı tekrar açın.",
       "load": "Could not read Baitong status. Check that AionCore is running.",
       "save": "Failed to save configuration.",
       "conflict": "Configuration changed elsewhere. Refresh and try again.",

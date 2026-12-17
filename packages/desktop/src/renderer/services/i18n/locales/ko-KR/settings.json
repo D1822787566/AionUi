@@ -1563,6 +1563,7 @@
       "snippet": "MCP snippet"
     },
     "errors": {
+      "providerRefresh": "모델 목록을 새로 고치지 못했습니다. 이 페이지를 다시 열어 재시도하세요.",
       "load": "Could not read Baitong status. Check that AionCore is running.",
       "save": "Failed to save configuration.",
       "conflict": "Configuration changed elsewhere. Refresh and try again.",

@@ -22,6 +22,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@renderer/hooks/context/AuthContext';
+import { fetchProviders, PROVIDERS_SWR_KEY } from '@renderer/hooks/agent/useModelProviderList';
+import { useSWRConfig } from 'swr';
 import SettingsPageHeader from '../components/SettingsPageHeader';
 import SettingsPageWrapper from '../components/SettingsPageWrapper';
 
@@ -145,6 +147,7 @@ const BaitongSettings: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { logout } = useAuth();
+  const { mutate } = useSWRConfig();
 
   const [status, setStatus] = useState<BaitongStatus | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
@@ -158,17 +161,28 @@ const BaitongSettings: React.FC = () => {
   const [logsError, setLogsError] = useState<string | null>(null);
   const [snippet, setSnippet] = useState<string>('');
 
-  const applyStatus = useCallback((next: BaitongStatus) => {
-    setStatus(next);
-    setDraft(draftFromStatus(next));
-  }, []);
+  const applyStatus = useCallback(
+    async (next: BaitongStatus) => {
+      setStatus(next);
+      setDraft(draftFromStatus(next));
+      try {
+        // Pass fresh data explicitly: revalidation alone has no fetcher when
+        // the model settings and conversation selectors are unmounted.
+        await mutate(PROVIDERS_SWR_KEY, fetchProviders(), { revalidate: false });
+      } catch (error) {
+        console.error('Failed to refresh Baitong model providers:', error);
+        Message.warning(t('settings.baitong.errors.providerRefresh'));
+      }
+    },
+    [mutate, t]
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     try {
       const next = await baitong.status.invoke();
-      applyStatus(next);
+      await applyStatus(next);
     } catch (error) {
       console.error('Failed to load Baitong status:', error);
       setLoadError(t('settings.baitong.errors.load'));
@@ -220,7 +234,7 @@ const BaitongSettings: React.FC = () => {
       setBusy(action);
       try {
         const result = await baitong.adapterAction.invoke({ action });
-        applyStatus(result.state);
+        await applyStatus(result.state);
         if (action === 'test') {
           Message.success(t('settings.baitong.toast.tested'));
         }
@@ -238,7 +252,7 @@ const BaitongSettings: React.FC = () => {
     setBusy('refresh');
     try {
       const result = await baitong.refreshSession.invoke();
-      applyStatus(result.state);
+      await applyStatus(result.state);
       if (result.status === 'refreshed') {
         Message.success(t('settings.baitong.toast.refreshed'));
       } else if (result.status === 'credentials_required' || result.status === 'invalid_credentials') {
@@ -279,7 +293,7 @@ const BaitongSettings: React.FC = () => {
 
     try {
       const result = await baitong.updateConfig.invoke(update);
-      applyStatus(result.state);
+      await applyStatus(result.state);
       // AionCore omits `errors` when the adapter reported none, so the field
       // arrives undefined even though the save itself succeeded.
       const warnings = result.errors ?? [];

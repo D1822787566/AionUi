@@ -1562,6 +1562,7 @@
       "snippet": "MCP 片段"
     },
     "errors": {
+      "providerRefresh": "模型列表刷新失败，请重新打开此页面重试。",
       "load": "读取百通状态失败，请检查本机 AionCore 是否运行。",
       "save": "保存配置失败。",
       "conflict": "配置已在别处被修改，请刷新后重试。",

@@ -1561,6 +1561,7 @@
       "snippet": "MCP snippet"
     },
     "errors": {
+      "providerRefresh": "Die Modellliste konnte nicht aktualisiert werden. Öffnen Sie diese Seite erneut, um es noch einmal zu versuchen.",
       "load": "Could not read Baitong status. Check that AionCore is running.",
       "save": "Failed to save configuration.",
       "conflict": "Configuration changed elsewhere. Refresh and try again.",

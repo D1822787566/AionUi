@@ -1561,6 +1561,7 @@
       "snippet": "MCP snippet"
     },
     "errors": {
+      "providerRefresh": "تازه‌سازی فهرست مدل‌ها انجام نشد. برای تلاش دوباره این صفحه را مجدداً باز کنید.",
       "load": "Could not read Baitong status. Check that AionCore is running.",
       "save": "Failed to save configuration.",
       "conflict": "Configuration changed elsewhere. Refresh and try again.",
