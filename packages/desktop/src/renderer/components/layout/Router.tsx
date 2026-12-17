@@ -6,6 +6,7 @@ import { useCrossSessionRateLimitNotice } from '@/renderer/hooks/system/useCross
 import { useAuth } from '@renderer/hooks/context/AuthContext';
 import { TEAM_MODE_ENABLED } from '@/common/config/constants';
 import { PromptTemplatesProvider } from '@/renderer/components/chat/SendBox/PromptTemplates';
+const ExampleCenter = React.lazy(() => import('@/renderer/pages/ExampleCenter'));
 const PromptLibrary = React.lazy(() => import('@/renderer/components/chat/SendBox/PromptTemplates/Library'));
 const Conversation = React.lazy(() => import('@renderer/pages/conversation'));
 const Guid = React.lazy(() => import('@renderer/pages/guid'));
@@ -82,6 +83,7 @@ const PanelRoute: React.FC<{ layout: React.ReactElement }> = ({ layout }) => {
         />
         <Route element={<ProtectedLayout layout={layout} />}>
           <Route index element={<Navigate to='/guid' replace />} />
+          <Route path='/example-center' element={withRouteFallback(ExampleCenter)} />
           <Route path='/guid' element={withRouteFallback(Guid)} />
           <Route path='/prompt-templates' element={<Navigate to='/settings/prompt-templates' replace />} />
           <Route path='/settings/prompt-templates' element={withRouteFallback(PromptLibrary)} />

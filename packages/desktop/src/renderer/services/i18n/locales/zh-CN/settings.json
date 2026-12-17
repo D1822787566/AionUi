@@ -1600,5 +1600,23 @@
     "tooLarge": "插件压缩包超过 16 MiB 上限。",
     "payload": "载荷 SHA-256",
     "noSettings": "这个插件没有自定义设置。"
+  },
+  "exampleCenter": {
+    "title": "示例中心",
+    "subtitle": "按专题了解AI概念与AionUi的使用方法。",
+    "refresh": "刷新",
+    "disabled": "示例中心已停用，请在插件管理中启用。",
+    "failed": "内容暂不可用",
+    "connect": "请连接平台后打开视频或网页，已缓存的介绍仍可阅读。",
+    "unavailable": "内容已更新或下架，请返回列表刷新。",
+    "updated": "上次更新",
+    "back": "返回专题",
+    "topics": "专题",
+    "preparing": "内容正在准备中",
+    "video": "视频",
+    "web": "网页",
+    "watch": "观看视频",
+    "browse": "浏览网页",
+    "retry": "重试资源"
   }
 }

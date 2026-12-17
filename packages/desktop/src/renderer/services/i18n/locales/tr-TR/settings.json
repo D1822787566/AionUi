@@ -1599,5 +1599,23 @@
     "tooLarge": "Archive exceeds 16 MiB.",
     "payload": "Payload SHA-256",
     "noSettings": "Özel ayar yok."
+  },
+  "exampleCenter": {
+    "title": "Example Center",
+    "subtitle": "Explore AI concepts and AionUi examples by topic.",
+    "refresh": "Refresh",
+    "disabled": "Example Center is disabled. Enable it in plugin settings.",
+    "failed": "Content is temporarily unavailable",
+    "connect": "Connect to the platform to open videos and webpages. Saved introductions remain readable.",
+    "unavailable": "Content has changed or was unpublished. Return to the list and refresh.",
+    "updated": "Last updated",
+    "back": "Back to topic",
+    "topics": "Topics",
+    "preparing": "Content is being prepared",
+    "video": "Video",
+    "web": "Webpage",
+    "watch": "Watch video",
+    "browse": "Open webpage",
+    "retry": "Retry resource"
   }
 }
