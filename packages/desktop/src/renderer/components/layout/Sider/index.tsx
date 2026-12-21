@@ -1,4 +1,3 @@
-import SiderExampleEntry from './SiderNav/SiderExampleEntry';
 import classNames from 'classnames';
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -201,7 +200,6 @@ const Sider: React.FC<SiderProps> = ({ onSessionClick, collapsed = false }) => {
                 onSessionClick={onSessionClick}
               />
             )}
-            <SiderExampleEntry collapsed={collapsed} onSelect={onSessionClick} />
             {/* Assistant nav entry - fixed above Scheduled */}
             <SiderAssistantEntry
               isMobile={isMobile}
@@ -255,6 +253,7 @@ const Sider: React.FC<SiderProps> = ({ onSessionClick, collapsed = false }) => {
         siderTooltipProps={siderTooltipProps}
         onSettingsClick={handleSettingsClick}
         onThemeToggle={handleQuickThemeToggle}
+        onExampleSelect={onSessionClick}
         showLogout={showLogout}
         onLogoutClick={handleLogout}
       />

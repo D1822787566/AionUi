@@ -11,6 +11,7 @@ import { ArrowCircleLeft, CloseOne, Moon, SettingTwo, SunOne } from '@icon-park/
 import classNames from 'classnames';
 import { iconColors } from '@renderer/styles/colors';
 import type { SiderTooltipProps } from '@renderer/utils/ui/siderTooltip';
+import SiderExampleEntry from './SiderNav/SiderExampleEntry';
 
 interface SiderFooterProps {
   isMobile: boolean;
@@ -20,6 +21,7 @@ interface SiderFooterProps {
   siderTooltipProps: SiderTooltipProps;
   onSettingsClick: () => void;
   onThemeToggle: () => void;
+  onExampleSelect?: () => void;
   showLogout?: boolean;
   onLogoutClick?: () => void;
 }
@@ -32,6 +34,7 @@ const SiderFooter: React.FC<SiderFooterProps> = ({
   siderTooltipProps,
   onSettingsClick,
   onThemeToggle,
+  onExampleSelect,
   showLogout = false,
   onLogoutClick,
 }) => {
@@ -59,6 +62,12 @@ const SiderFooter: React.FC<SiderFooterProps> = ({
 
   return (
     <div className='shrink-0 sider-footer mt-auto pt-8px pb-8px border-t border-solid border-[var(--color-border-2)] border-s-0 border-e-0 border-b-0'>
+      <SiderExampleEntry
+        collapsed={collapsed}
+        isMobile={isMobile}
+        siderTooltipProps={siderTooltipProps}
+        onSelect={onExampleSelect}
+      />
       <div className={classNames('flex', collapsed ? 'flex-col gap-2px' : 'items-center gap-2px')}>
         <Tooltip {...siderTooltipProps} content={isSettings ? t('common.back') : t('common.settings')} position='right'>
           <div
