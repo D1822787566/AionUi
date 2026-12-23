@@ -122,6 +122,8 @@ win:
     # Only Windows x64 carries an OfficeCLI bundle in this iteration.
     - from: resources/bundled-officecli/win32-${arch}
       to: bundled-officecli/win32-${arch}
+    - from: resources/aionui-file-guard.exe
+      to: aionui-file-guard.exe
   target:
     - nsis
     #    - msi

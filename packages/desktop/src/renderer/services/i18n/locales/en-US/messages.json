@@ -76,9 +76,6 @@
     "allowMCPTool": "Allow execution of MCP tool \"{{toolName}}\" from server \"{{serverName}}\"?",
     "yesAllowOnce": "Yes, allow once",
     "yesAllowAlways": "Yes, allow always",
-    "allowExternalDirectory": "Allow this directory",
-    "externalDirectoryTitle": "Allow external directory access?",
-    "externalDirectoryDescription": "This task requests write access to the following external directory:",
     "yesAlwaysAllowTool": "Yes, always allow tool \"{{toolName}}\" from server \"{{serverName}}\"",
     "yesAlwaysAllowServer": "Yes, always allow all tools from server \"{{serverName}}\"",
     "no": "No (esc)"
