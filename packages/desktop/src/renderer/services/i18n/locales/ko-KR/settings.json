@@ -1661,7 +1661,8 @@
     "catalogInstalled": "설치됨",
     "catalogReplace": "교체",
     "catalogInstall": "설치",
-    "catalogConfirm": "{{name}} {{version}}을 다운로드하고 설치할까요? 기존 패키지는 검증 후에만 교체됩니다."
+    "catalogConfirm": "{{name}} {{version}}을 다운로드하고 설치할까요? 기존 패키지는 검증 후에만 교체됩니다.",
+    "managementDescription": "플랫폼에서 필요한 플러그인을 설치하고 설치된 플러그인을 관리하세요."
   },
   "exampleCenter": {
     "title": "Example Center",

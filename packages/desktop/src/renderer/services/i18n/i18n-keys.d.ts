@@ -2738,6 +2738,7 @@ export type I18nKey =
   | 'settings.plugins.installTitle'
   | 'settings.plugins.invalid'
   | 'settings.plugins.legacy'
+  | 'settings.plugins.managementDescription'
   | 'settings.plugins.noSettings'
   | 'settings.plugins.payload'
   | 'settings.plugins.ready'

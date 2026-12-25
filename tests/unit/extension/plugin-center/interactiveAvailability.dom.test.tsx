@@ -57,12 +57,14 @@ it('invalidates an unmounted runtime cache when management changes the plugin wi
     </SWRConfig>
   );
   const { rerender } = render(view(true));
+  fireEvent.click(screen.getByRole('tab', { name: 'settings.plugins.catalogInstalled' }));
   fireEvent.click(await screen.findByRole('switch'));
   await waitFor(() => expect(fixture.enabled).toBe(false));
   await waitFor(() => expect(cache.get(INTERACTIVE_AVAILABILITY_KEY)?.data).toBeNull());
   rerender(view(false));
   expect(screen.getByTestId('availability').textContent).toBe('false');
   rerender(view(true));
+  fireEvent.click(screen.getByRole('tab', { name: 'settings.plugins.catalogInstalled' }));
   fireEvent.click(await screen.findByRole('switch'));
   await waitFor(() => expect(fixture.enabled).toBe(true));
   rerender(view(false));

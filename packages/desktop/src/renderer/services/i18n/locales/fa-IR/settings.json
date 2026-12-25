@@ -1659,7 +1659,8 @@
     "catalogInstalled": "نصب‌شده",
     "catalogReplace": "جایگزینی",
     "catalogInstall": "نصب",
-    "catalogConfirm": "{{name}} {{version}} بارگیری و نصب شود؟ بسته محلی موجود فقط پس از اعتبارسنجی جایگزین می‌شود."
+    "catalogConfirm": "{{name}} {{version}} بارگیری و نصب شود؟ بسته محلی موجود فقط پس از اعتبارسنجی جایگزین می‌شود.",
+    "managementDescription": "افزونه‌ها را از پلتفرم نصب کنید و افزونه‌های نصب‌شده را مدیریت کنید."
   },
   "exampleCenter": {
     "title": "Example Center",

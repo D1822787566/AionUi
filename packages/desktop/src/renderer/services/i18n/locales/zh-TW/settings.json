@@ -1661,7 +1661,8 @@
     "catalogInstalled": "已安裝",
     "catalogReplace": "取代",
     "catalogInstall": "安裝",
-    "catalogConfirm": "下載並安裝 {{name}} {{version}}？現有本機套件僅在驗證通過後取代。"
+    "catalogConfirm": "下載並安裝 {{name}} {{version}}？現有本機套件僅在驗證通過後取代。",
+    "managementDescription": "從平台按需安裝外掛，管理已安裝的外掛。"
   },
   "exampleCenter": {
     "title": "Example Center",

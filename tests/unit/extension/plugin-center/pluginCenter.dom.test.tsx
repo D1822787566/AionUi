@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { SWRConfig } from 'swr';
@@ -76,6 +76,29 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('plugin discovery and explicit installation', () => {
+  it('shows one page heading and switches catalog and installed content without another sync', async () => {
+    fixture.loaded.mockResolvedValue([
+      { name: 'local-only', display_name: 'Local plugin', enabled: false, version: '1.0.0', source: 'local' },
+    ]);
+    mount();
+    await screen.findByText('Renderer');
+    expect(screen.getAllByRole('heading')).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: 'settings.plugins.title' })).toBeTruthy();
+    expect(screen.queryByRole('switch')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'settings.plugins.catalogInstalled' }));
+    expect(await screen.findByRole('switch')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'settings.plugins.catalogInstall' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'settings.plugins.catalogRefresh' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'settings.plugins.catalogTitle' }));
+    expect(await screen.findByRole('button', { name: 'settings.plugins.catalogInstall' })).toBeTruthy();
+    expect(fixture.catalog).toHaveBeenCalledTimes(1);
+  });
+  it('refreshes the catalog from the single page toolbar', async () => {
+    mount();
+    await screen.findByText('Renderer');
+    fireEvent.click(screen.getByRole('button', { name: 'settings.plugins.catalogRefresh' }));
+    await waitFor(() => expect(fixture.catalog).toHaveBeenCalledTimes(2));
+  });
   it('loads the catalog without downloading or installing anything', async () => {
     mount();
     expect(await screen.findByText('Renderer')).toBeTruthy();
@@ -89,7 +112,9 @@ describe('plugin discovery and explicit installation', () => {
     mount();
     fireEvent.click(await screen.findByRole('button', { name: 'settings.plugins.catalogInstall' }));
     expect(fixture.install).not.toHaveBeenCalled();
-    await fixture.confirm.mock.calls[0][0].onOk();
+    await act(async () => {
+      await fixture.confirm.mock.calls[0][0].onOk();
+    });
     await waitFor(() =>
       expect(fixture.install).toHaveBeenCalledWith({
         name: item.name,
@@ -109,10 +134,13 @@ describe('plugin discovery and explicit installation', () => {
     fixture.install.mockRejectedValue(new Error('PLUGIN_DIGEST_MISMATCH'));
     mount();
     fireEvent.click(await screen.findByRole('button', { name: 'settings.plugins.catalogReplace' }));
-    await fixture.confirm.mock.calls[0][0].onOk();
+    await act(async () => {
+      await fixture.confirm.mock.calls[0][0].onOk();
+    });
     await waitFor(() => expect(screen.getByText('PLUGIN_DIGEST_MISMATCH')).toBeTruthy());
     expect(fixture.install.mock.calls[0][0].replace).toBe(true);
-    expect(screen.getAllByText('0.9.0').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'settings.plugins.catalogInstalled' }));
+    expect(await screen.findByText('0.9.0', { exact: true })).toBeTruthy();
   });
   it('shows cached catalog with a warning and keeps local packages usable during sync failures', async () => {
     fixture.catalog.mockResolvedValue({

@@ -1662,7 +1662,8 @@
     "catalogInstalled": "Instalado",
     "catalogReplace": "Substituir",
     "catalogInstall": "Instalar",
-    "catalogConfirm": "Baixar e instalar {{name}} {{version}}? O pacote local existente só será substituído após a validação."
+    "catalogConfirm": "Baixar e instalar {{name}} {{version}}? O pacote local existente só será substituído após a validação.",
+    "managementDescription": "Instale plugins da plataforma e gerencie os plugins instalados."
   },
   "exampleCenter": {
     "title": "Example Center",

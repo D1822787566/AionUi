@@ -1661,7 +1661,8 @@
     "catalogInstalled": "インストール済み",
     "catalogReplace": "置き換え",
     "catalogInstall": "インストール",
-    "catalogConfirm": "{{name}} {{version}} をダウンロードしてインストールしますか？既存のパッケージは検証後に置き換えられます。"
+    "catalogConfirm": "{{name}} {{version}} をダウンロードしてインストールしますか？既存のパッケージは検証後に置き換えられます。",
+    "managementDescription": "プラットフォームからプラグインをインストールし、インストール済みのプラグインを管理します。"
   },
   "exampleCenter": {
     "title": "Example Center",

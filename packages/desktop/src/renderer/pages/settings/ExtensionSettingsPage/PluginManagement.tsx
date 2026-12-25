@@ -10,6 +10,7 @@ import {
   Spin,
   Switch,
   Tag,
+  Tabs,
   Typography,
   Upload,
 } from '@arco-design/web-react';
@@ -35,6 +36,9 @@ export default function PluginManagement({ embedded = false }: { embedded?: bool
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [activeTab, setActiveTab] = useState('catalog');
+  const [refreshToken, setRefreshToken] = useState(0);
+  const [catalogLoading, setCatalogLoading] = useState(true);
   const busyRef = useRef(false);
   const reload = useCallback(async () => {
     const [list, local] = await Promise.all([
@@ -118,120 +122,142 @@ export default function PluginManagement({ embedded = false }: { embedded?: bool
   };
   const content = (
     <div className={`${styles.root} flex flex-col gap-16px`}>
-      <PluginCatalog packages={packages} busy={busy !== null} onInstall={installFromCenter} />
-      <div className='flex items-start justify-between gap-12px'>
-        <div>
+      <div className={styles.header}>
+        <div className={`${styles.heading} flex flex-col gap-8px`}>
           <Typography.Title heading={5}>{t('settings.plugins.title')}</Typography.Title>
-          <Typography.Paragraph type='secondary'>{t('settings.plugins.description')}</Typography.Paragraph>
+          <Typography.Paragraph type='secondary'>{t('settings.plugins.managementDescription')}</Typography.Paragraph>
         </div>
-        <Upload
-          accept='.zip'
-          showUploadList={false}
-          beforeUpload={(file) => {
-            void install(file);
-            return false;
-          }}
-          disabled={busy !== null}
-        >
-          <Button type='primary' loading={busy === 'install'}>
-            {t('settings.plugins.install')}
-          </Button>
-        </Upload>
+        <div className={styles.actions}>
+          {activeTab === 'catalog' && (
+            <Button
+              loading={catalogLoading}
+              disabled={busy !== null || catalogLoading}
+              onClick={() => setRefreshToken((value) => value + 1)}
+            >
+              {t('settings.plugins.catalogRefresh')}
+            </Button>
+          )}
+          <Upload
+            accept='.zip'
+            showUploadList={false}
+            beforeUpload={(file) => {
+              void install(file);
+              return false;
+            }}
+            disabled={busy !== null}
+          >
+            <Button loading={busy === 'install'}>{t('settings.plugins.install')}</Button>
+          </Upload>
+        </div>
       </div>
       {error && <Alert type='error' title={t('settings.plugins.failed')} content={error} />}
-      <Spin loading={loading}>
-        {plugins.length === 0 ? (
-          <Empty description={t('settings.plugins.empty')} />
-        ) : (
-          <div className='flex flex-col gap-12px'>
-            {plugins.map((plugin) => {
-              const local = packages.find((p) => p.name === plugin.name);
-              const setting = tabs.find((tab) => tab.extensionName === plugin.name);
-              return (
-                <Card
-                  key={plugin.name}
-                  className={styles.card}
-                  title={plugin.display_name || plugin.name}
-                  extra={
-                    <Switch
-                      aria-label={`${plugin.name} ${t('settings.plugins.enabled')}`}
-                      checked={plugin.enabled}
-                      disabled={busy !== null || (local?.runnable === false && !plugin.enabled)}
-                      loading={busy === plugin.name}
-                      onChange={(checked) =>
-                        void run(plugin.name, () =>
-                          checked
-                            ? extensions.enableExtension.invoke({ name: plugin.name })
-                            : extensions.disableExtension.invoke({ name: plugin.name })
-                        )
-                      }
-                    />
-                  }
-                >
-                  <Space wrap>
-                    <Tag>{plugin.version}</Tag>
-                    <Tag>{plugin.source}</Tag>
-                    <Tag>{plugin.enabled ? t('settings.plugins.enabled') : t('settings.plugins.disabled')}</Tag>
-                    <Tag>
-                      {local
-                        ? local.runnable
-                          ? t('settings.plugins.ready')
-                          : t('settings.plugins.invalid')
-                        : t('settings.plugins.legacy')}
-                    </Tag>
-                  </Space>
-                  <Typography.Paragraph>{plugin.description}</Typography.Paragraph>
-                  {local?.error && <Alert type='error' content={local.error} />}
-                  {local && (
-                    <Typography.Paragraph type='secondary' className='break-all'>
-                      {t('settings.plugins.payload')}: {local.sha256}
-                    </Typography.Paragraph>
-                  )}
-                  <Space>
-                    <Button
-                      onClick={() =>
-                        setting
-                          ? navigate(`/settings/ext/${encodeURIComponent(setting.id)}`)
-                          : Modal.info({
-                              className: styles.dialog,
-                              title: plugin.display_name || plugin.name,
-                              content: (
-                                <div>
-                                  {plugin.description}
-                                  <br />
-                                  {plugin.version}
-                                  <br />
-                                  {t('settings.plugins.noSettings')}
-                                </div>
-                              ),
-                            })
+      <Tabs activeTab={activeTab} onChange={setActiveTab} headerPadding={false} destroyOnHide={false}>
+        <Tabs.TabPane key='catalog' title={t('settings.plugins.catalogTitle')}>
+          <PluginCatalog
+            packages={packages}
+            busy={busy !== null}
+            onInstall={installFromCenter}
+            refreshToken={refreshToken}
+            onLoadingChange={setCatalogLoading}
+          />
+        </Tabs.TabPane>
+        <Tabs.TabPane key='installed' title={t('settings.plugins.catalogInstalled')}>
+          <Spin loading={loading} className='w-full'>
+            {plugins.length === 0 ? (
+              <Empty description={t('settings.plugins.empty')} />
+            ) : (
+              <div className='flex flex-col gap-12px'>
+                {plugins.map((plugin) => {
+                  const local = packages.find((p) => p.name === plugin.name);
+                  const setting = tabs.find((tab) => tab.extensionName === plugin.name);
+                  return (
+                    <Card
+                      key={plugin.name}
+                      className={styles.card}
+                      title={plugin.display_name || plugin.name}
+                      extra={
+                        <Switch
+                          aria-label={`${plugin.name} ${t('settings.plugins.enabled')}`}
+                          checked={plugin.enabled}
+                          disabled={busy !== null || (local?.runnable === false && !plugin.enabled)}
+                          loading={busy === plugin.name}
+                          onChange={(checked) =>
+                            void run(plugin.name, () =>
+                              checked
+                                ? extensions.enableExtension.invoke({ name: plugin.name })
+                                : extensions.disableExtension.invoke({ name: plugin.name })
+                            )
+                          }
+                        />
                       }
                     >
-                      {t('settings.plugins.settings')}
-                    </Button>
-                    {local && (
-                      <Button
-                        status='danger'
-                        disabled={busy !== null}
-                        onClick={() =>
-                          Modal.confirm({
-                            className: styles.dialog,
-                            title: t('settings.plugins.uninstall'),
-                            content: t('settings.plugins.uninstallConfirm'),
-                            onOk: () => run(plugin.name, () => interactiveApi.uninstall.invoke({ name: plugin.name })),
-                          })
-                        }
-                      >
-                        {t('settings.plugins.uninstall')}
-                      </Button>
-                    )}
-                  </Space>
-                </Card>
-              );
-            })}
-          </div>
-        )}
-      </Spin>
+                      <Space wrap>
+                        <Tag>{plugin.version}</Tag>
+                        <Tag>{plugin.source}</Tag>
+                        <Tag>{plugin.enabled ? t('settings.plugins.enabled') : t('settings.plugins.disabled')}</Tag>
+                        <Tag>
+                          {local
+                            ? local.runnable
+                              ? t('settings.plugins.ready')
+                              : t('settings.plugins.invalid')
+                            : t('settings.plugins.legacy')}
+                        </Tag>
+                      </Space>
+                      <Typography.Paragraph>{plugin.description}</Typography.Paragraph>
+                      {local?.error && <Alert type='error' content={local.error} />}
+                      {local && (
+                        <Typography.Paragraph type='secondary' className='break-all'>
+                          {t('settings.plugins.payload')}: {local.sha256}
+                        </Typography.Paragraph>
+                      )}
+                      <Space>
+                        <Button
+                          onClick={() =>
+                            setting
+                              ? navigate(`/settings/ext/${encodeURIComponent(setting.id)}`)
+                              : Modal.info({
+                                  className: styles.dialog,
+                                  title: plugin.display_name || plugin.name,
+                                  content: (
+                                    <div>
+                                      {plugin.description}
+                                      <br />
+                                      {plugin.version}
+                                      <br />
+                                      {t('settings.plugins.noSettings')}
+                                    </div>
+                                  ),
+                                })
+                          }
+                        >
+                          {t('settings.plugins.settings')}
+                        </Button>
+                        {local && (
+                          <Button
+                            status='danger'
+                            disabled={busy !== null}
+                            onClick={() =>
+                              Modal.confirm({
+                                className: styles.dialog,
+                                title: t('settings.plugins.uninstall'),
+                                content: t('settings.plugins.uninstallConfirm'),
+                                onOk: () =>
+                                  run(plugin.name, () => interactiveApi.uninstall.invoke({ name: plugin.name })),
+                              })
+                            }
+                          >
+                            {t('settings.plugins.uninstall')}
+                          </Button>
+                        )}
+                      </Space>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
+          </Spin>
+        </Tabs.TabPane>
+      </Tabs>
     </div>
   );
   return embedded ? content : <SettingsPageWrapper>{content}</SettingsPageWrapper>;

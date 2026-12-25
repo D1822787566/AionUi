@@ -1659,7 +1659,8 @@
     "catalogInstalled": "Installiert",
     "catalogReplace": "Ersetzen",
     "catalogInstall": "Installieren",
-    "catalogConfirm": "{{name}} {{version}} herunterladen und installieren? Ein vorhandenes lokales Paket wird erst nach Prüfung ersetzt."
+    "catalogConfirm": "{{name}} {{version}} herunterladen und installieren? Ein vorhandenes lokales Paket wird erst nach Prüfung ersetzt.",
+    "managementDescription": "Installieren Sie Plugins von der Plattform und verwalten Sie installierte Plugins."
   },
   "exampleCenter": {
     "title": "Example Center",

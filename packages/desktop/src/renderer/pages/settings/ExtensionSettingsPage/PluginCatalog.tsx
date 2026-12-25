@@ -9,10 +9,14 @@ export default function PluginCatalog({
   packages,
   busy,
   onInstall,
+  refreshToken,
+  onLoadingChange,
 }: {
   packages: LocalPackage[];
   busy: boolean;
   onInstall: (item: CatalogPlugin) => void;
+  refreshToken: number;
+  onLoadingChange: (loading: boolean) => void;
 }) {
   const { t } = useTranslation();
   const [state, setState] = useState<PluginCatalogState | null>(null);
@@ -22,6 +26,7 @@ export default function PluginCatalog({
   const refresh = useCallback(async () => {
     const current = ++generation.current;
     setLoading(true);
+    onLoadingChange(true);
     try {
       const value = await pluginCenterApi.catalog.invoke();
       if (generation.current === current) {
@@ -31,24 +36,20 @@ export default function PluginCatalog({
     } catch {
       if (generation.current === current) setFailed(true);
     } finally {
-      if (generation.current === current) setLoading(false);
+      if (generation.current === current) {
+        setLoading(false);
+        onLoadingChange(false);
+      }
     }
-  }, []);
+  }, [onLoadingChange]);
   useEffect(() => {
     void refresh();
     return () => {
       generation.current++;
     };
-  }, [refresh]);
+  }, [refresh, refreshToken]);
   return (
     <section className='flex flex-col gap-12px'>
-      <div className='flex items-center justify-between gap-12px'>
-        <Typography.Title heading={5}>{t('settings.plugins.catalogTitle')}</Typography.Title>
-        <Button loading={loading} disabled={busy || loading} onClick={() => void refresh()}>
-          {t('settings.plugins.catalogRefresh')}
-        </Button>
-      </div>
-      <Typography.Paragraph type='secondary'>{t('settings.plugins.catalogDescription')}</Typography.Paragraph>
       {(failed || state?.error) && (
         <Alert
           type='warning'

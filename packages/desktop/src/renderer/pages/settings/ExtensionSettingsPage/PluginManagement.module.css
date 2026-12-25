@@ -2,6 +2,26 @@
   border-radius: 16px;
   overflow: hidden;
 }
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.heading {
+  min-width: 0;
+  flex: 1;
+}
+.heading :global(.arco-typography) {
+  margin: 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .root :global(.arco-btn) {
   border-radius: 8px;
 }

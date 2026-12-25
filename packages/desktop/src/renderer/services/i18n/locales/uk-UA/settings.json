@@ -1674,7 +1674,8 @@
     "catalogInstalled": "Встановлено",
     "catalogReplace": "Замінити",
     "catalogInstall": "Встановити",
-    "catalogConfirm": "Завантажити й встановити {{name}} {{version}}? Локальний пакет буде замінено лише після перевірки."
+    "catalogConfirm": "Завантажити й встановити {{name}} {{version}}? Локальний пакет буде замінено лише після перевірки.",
+    "managementDescription": "Встановлюйте плагіни з платформи та керуйте встановленими плагінами."
   },
   "exampleCenter": {
     "title": "Example Center",

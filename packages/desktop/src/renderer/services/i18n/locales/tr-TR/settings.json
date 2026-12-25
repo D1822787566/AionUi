@@ -1659,7 +1659,8 @@
     "catalogInstalled": "Yüklü",
     "catalogReplace": "Değiştir",
     "catalogInstall": "Yükle",
-    "catalogConfirm": "{{name}} {{version}} indirilip yüklensin mi? Mevcut yerel paket yalnızca doğrulamadan sonra değiştirilir."
+    "catalogConfirm": "{{name}} {{version}} indirilip yüklensin mi? Mevcut yerel paket yalnızca doğrulamadan sonra değiştirilir.",
+    "managementDescription": "Platformdan eklenti yükleyin ve yüklü eklentileri yönetin."
   },
   "exampleCenter": {
     "title": "Example Center",
