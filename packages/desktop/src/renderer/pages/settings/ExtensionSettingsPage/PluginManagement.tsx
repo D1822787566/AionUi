@@ -21,6 +21,8 @@ import { interactiveApi } from '@/common/chat/interactive/api';
 import { INTERACTIVE_AVAILABILITY_KEY, type LocalPackage } from '@/common/chat/interactive/types';
 import { useExtensionSettingsTabs } from '@/renderer/hooks/system/useExtensionSettingsTabs';
 import styles from './PluginManagement.module.css';
+import PluginCatalog from './PluginCatalog';
+import { pluginCenterApi, type CatalogPlugin } from './pluginCenterApi';
 import SettingsPageWrapper from '../components/SettingsPageWrapper';
 
 export default function PluginManagement({ embedded = false }: { embedded?: boolean }) {
@@ -102,8 +104,21 @@ export default function PluginManagement({ embedded = false }: { embedded?: bool
     };
     reader.readAsDataURL(file);
   };
+  const installFromCenter = (item: CatalogPlugin) => {
+    const replace = packages.some((p) => p.name === item.name);
+    Modal.confirm({
+      className: styles.dialog,
+      title: t('settings.plugins.installTitle'),
+      content: t('settings.plugins.catalogConfirm', { name: item.displayName, version: item.version }),
+      onOk: () =>
+        run(item.name, () =>
+          pluginCenterApi.install.invoke({ name: item.name, version: item.version, sha256: item.sha256, replace })
+        ),
+    });
+  };
   const content = (
     <div className={`${styles.root} flex flex-col gap-16px`}>
+      <PluginCatalog packages={packages} busy={busy !== null} onInstall={installFromCenter} />
       <div className='flex items-start justify-between gap-12px'>
         <div>
           <Typography.Title heading={5}>{t('settings.plugins.title')}</Typography.Title>

@@ -1649,7 +1649,17 @@
     "failed": "İşlem başarısız",
     "tooLarge": "Archive exceeds 16 MiB.",
     "payload": "Payload SHA-256",
-    "noSettings": "Özel ayar yok."
+    "noSettings": "Özel ayar yok.",
+    "catalogTitle": "Eklenti Merkezi",
+    "catalogDescription": "Platform eklentilerine göz atın ve yüklenecekleri seçin. Etkinleştirme ayrı bir adımdır.",
+    "catalogRefresh": "Kataloğu yenile",
+    "catalogConnect": "Eklentileri görmek için yetenek fabrikasında platform adresini yapılandırın.",
+    "catalogFailed": "Eklentiler yenilenemedi. Kaydedilmiş katalog korunur; bağlantı kurulduğunda tekrar deneyin.",
+    "catalogEmpty": "Kullanılabilir eklenti yok.",
+    "catalogInstalled": "Yüklü",
+    "catalogReplace": "Değiştir",
+    "catalogInstall": "Yükle",
+    "catalogConfirm": "{{name}} {{version}} indirilip yüklensin mi? Mevcut yerel paket yalnızca doğrulamadan sonra değiştirilir."
   },
   "exampleCenter": {
     "title": "Example Center",

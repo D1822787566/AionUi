@@ -1649,7 +1649,17 @@
     "failed": "Vorgang fehlgeschlagen",
     "tooLarge": "Archive exceeds 16 MiB.",
     "payload": "Payload SHA-256",
-    "noSettings": "Keine eigenen Einstellungen."
+    "noSettings": "Keine eigenen Einstellungen.",
+    "catalogTitle": "Plugin-Center",
+    "catalogDescription": "Plattform-Plugins durchsuchen und gezielt installieren. Die Aktivierung erfolgt separat.",
+    "catalogRefresh": "Katalog aktualisieren",
+    "catalogConnect": "Konfigurieren Sie die Plattformadresse in der Capability Factory, um Plugins anzuzeigen.",
+    "catalogFailed": "Plugins konnten nicht aktualisiert werden. Der gespeicherte Katalog bleibt erhalten. Versuchen Sie es bei bestehender Verbindung erneut.",
+    "catalogEmpty": "Keine Plugins verfügbar.",
+    "catalogInstalled": "Installiert",
+    "catalogReplace": "Ersetzen",
+    "catalogInstall": "Installieren",
+    "catalogConfirm": "{{name}} {{version}} herunterladen und installieren? Ein vorhandenes lokales Paket wird erst nach Prüfung ersetzt."
   },
   "exampleCenter": {
     "title": "Example Center",

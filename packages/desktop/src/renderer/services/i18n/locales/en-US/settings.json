@@ -1649,7 +1649,17 @@
     "failed": "Plugin operation failed",
     "tooLarge": "Archive exceeds 16 MiB.",
     "payload": "Payload SHA-256",
-    "noSettings": "No custom settings."
+    "noSettings": "No custom settings.",
+    "catalogTitle": "Plugin Center",
+    "catalogDescription": "Browse platform plugins and choose what to install. Enabling a plugin is a separate step.",
+    "catalogRefresh": "Refresh catalog",
+    "catalogConnect": "Configure the platform address in Capability Factory to browse plugins.",
+    "catalogFailed": "Could not refresh plugins. Any saved catalog is shown; try again when connected.",
+    "catalogEmpty": "No plugins available.",
+    "catalogInstalled": "Installed",
+    "catalogReplace": "Replace",
+    "catalogInstall": "Install",
+    "catalogConfirm": "Download and install {{name}} {{version}}? An existing local package will be replaced only after validation."
   },
   "exampleCenter": {
     "title": "Example Center",

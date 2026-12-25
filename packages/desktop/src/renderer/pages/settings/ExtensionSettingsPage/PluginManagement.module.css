@@ -9,6 +9,9 @@
 .root :global(.arco-alert) {
   border-radius: 8px;
 }
+.root :global(.arco-spin-children) {
+  width: 100%;
+}
 .dialog {
   border-radius: 16px;
 }

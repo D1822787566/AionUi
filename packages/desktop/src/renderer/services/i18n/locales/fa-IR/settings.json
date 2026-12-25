@@ -1649,7 +1649,17 @@
     "failed": "عملیات ناموفق بود",
     "tooLarge": "Archive exceeds 16 MiB.",
     "payload": "Payload SHA-256",
-    "noSettings": "تنظیمات سفارشی ندارد."
+    "noSettings": "تنظیمات سفارشی ندارد.",
+    "catalogTitle": "مرکز افزونه‌ها",
+    "catalogDescription": "افزونه‌های پلتفرم را ببینید و موارد دلخواه را نصب کنید. فعال‌سازی مرحله‌ای جداگانه است.",
+    "catalogRefresh": "تازه‌سازی فهرست",
+    "catalogConnect": "برای دیدن افزونه‌ها، نشانی پلتفرم را در کارخانه قابلیت تنظیم کنید.",
+    "catalogFailed": "فهرست افزونه‌ها تازه نشد. فهرست ذخیره‌شده حفظ می‌شود؛ پس از اتصال دوباره تلاش کنید.",
+    "catalogEmpty": "افزونه‌ای در دسترس نیست.",
+    "catalogInstalled": "نصب‌شده",
+    "catalogReplace": "جایگزینی",
+    "catalogInstall": "نصب",
+    "catalogConfirm": "{{name}} {{version}} بارگیری و نصب شود؟ بسته محلی موجود فقط پس از اعتبارسنجی جایگزین می‌شود."
   },
   "exampleCenter": {
     "title": "Example Center",

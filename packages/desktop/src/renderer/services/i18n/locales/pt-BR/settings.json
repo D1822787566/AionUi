@@ -1652,7 +1652,17 @@
     "failed": "Falha na operação",
     "tooLarge": "Archive exceeds 16 MiB.",
     "payload": "Payload SHA-256",
-    "noSettings": "Sem configurações personalizadas."
+    "noSettings": "Sem configurações personalizadas.",
+    "catalogTitle": "Central de plugins",
+    "catalogDescription": "Veja os plugins da plataforma e escolha quais instalar. A ativação é uma etapa separada.",
+    "catalogRefresh": "Atualizar catálogo",
+    "catalogConnect": "Configure o endereço da plataforma na fábrica de recursos para ver os plugins.",
+    "catalogFailed": "Não foi possível atualizar os plugins. O catálogo salvo será mantido; tente novamente quando houver conexão.",
+    "catalogEmpty": "Nenhum plugin disponível.",
+    "catalogInstalled": "Instalado",
+    "catalogReplace": "Substituir",
+    "catalogInstall": "Instalar",
+    "catalogConfirm": "Baixar e instalar {{name}} {{version}}? O pacote local existente só será substituído após a validação."
   },
   "exampleCenter": {
     "title": "Example Center",

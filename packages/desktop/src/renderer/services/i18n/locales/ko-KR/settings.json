@@ -1651,7 +1651,17 @@
     "failed": "작업 실패",
     "tooLarge": "Archive exceeds 16 MiB.",
     "payload": "Payload SHA-256",
-    "noSettings": "사용자 설정이 없습니다."
+    "noSettings": "사용자 설정이 없습니다.",
+    "catalogTitle": "플러그인 센터",
+    "catalogDescription": "플랫폼 플러그인을 확인하고 필요한 항목을 설치하세요. 활성화는 별도로 진행합니다.",
+    "catalogRefresh": "목록 새로 고침",
+    "catalogConnect": "플러그인을 보려면 기능 팩토리에서 플랫폼 주소를 설정하세요.",
+    "catalogFailed": "목록을 새로 고칠 수 없습니다. 저장된 목록은 유지됩니다. 연결 후 다시 시도하세요.",
+    "catalogEmpty": "사용 가능한 플러그인이 없습니다.",
+    "catalogInstalled": "설치됨",
+    "catalogReplace": "교체",
+    "catalogInstall": "설치",
+    "catalogConfirm": "{{name}} {{version}}을 다운로드하고 설치할까요? 기존 패키지는 검증 후에만 교체됩니다."
   },
   "exampleCenter": {
     "title": "Example Center",

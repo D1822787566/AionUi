@@ -1651,7 +1651,17 @@
     "failed": "操作失敗",
     "tooLarge": "Archive exceeds 16 MiB.",
     "payload": "Payload SHA-256",
-    "noSettings": "カスタム設定はありません。"
+    "noSettings": "カスタム設定はありません。",
+    "catalogTitle": "プラグインセンター",
+    "catalogDescription": "プラットフォームのプラグインを確認し、必要なものをインストールします。有効化は別の操作です。",
+    "catalogRefresh": "一覧を更新",
+    "catalogConnect": "プラグインを表示するには、能力ファクトリーでプラットフォームのアドレスを設定してください。",
+    "catalogFailed": "一覧を更新できませんでした。保存済みの一覧は保持されます。接続後に再試行してください。",
+    "catalogEmpty": "利用可能なプラグインはありません。",
+    "catalogInstalled": "インストール済み",
+    "catalogReplace": "置き換え",
+    "catalogInstall": "インストール",
+    "catalogConfirm": "{{name}} {{version}} をダウンロードしてインストールしますか？既存のパッケージは検証後に置き換えられます。"
   },
   "exampleCenter": {
     "title": "Example Center",
