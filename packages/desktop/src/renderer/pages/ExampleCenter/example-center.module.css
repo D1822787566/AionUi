@@ -127,7 +127,14 @@
   overflow: hidden;
   padding: 0;
 }
-.webDetailRoot .header,
+.webDetailRoot .header {
+  display: flex;
+  flex: none;
+  margin: 0;
+  padding: 12px 22px;
+  border-bottom: 1px solid var(--border-base);
+}
+.webDetailRoot .header > div,
 .webDetailRoot .updated {
   display: none;
 }
