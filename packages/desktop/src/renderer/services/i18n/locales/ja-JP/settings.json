@@ -1654,7 +1654,7 @@
     "noSettings": "カスタム設定はありません。",
     "catalogTitle": "プラグインセンター",
     "catalogDescription": "プラットフォームのプラグインを確認し、必要なものをインストールします。有効化は別の操作です。",
-    "catalogRefresh": "一覧を更新",
+    "catalogRefresh": "一覧を同期",
     "catalogConnect": "プラグインを表示するには、能力ファクトリーでプラットフォームのアドレスを設定してください。",
     "catalogFailed": "一覧を更新できませんでした。保存済みの一覧は保持されます。接続後に再試行してください。",
     "catalogEmpty": "利用可能なプラグインはありません。",
@@ -1662,7 +1662,7 @@
     "catalogReplace": "置き換え",
     "catalogInstall": "インストール",
     "catalogConfirm": "{{name}} {{version}} をダウンロードしてインストールしますか？既存のパッケージは検証後に置き換えられます。",
-    "managementDescription": "プラットフォームからプラグインをインストールし、インストール済みのプラグインを管理します。"
+    "managementDescription": "このページを開くと一覧を同期します。インストールや更新は自分で選べます。"
   },
   "exampleCenter": {
     "title": "Example Center",

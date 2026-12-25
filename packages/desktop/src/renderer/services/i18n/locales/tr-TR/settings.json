@@ -1652,7 +1652,7 @@
     "noSettings": "Özel ayar yok.",
     "catalogTitle": "Eklenti Merkezi",
     "catalogDescription": "Platform eklentilerine göz atın ve yüklenecekleri seçin. Etkinleştirme ayrı bir adımdır.",
-    "catalogRefresh": "Kataloğu yenile",
+    "catalogRefresh": "Kataloğu eşitle",
     "catalogConnect": "Eklentileri görmek için yetenek fabrikasında platform adresini yapılandırın.",
     "catalogFailed": "Eklentiler yenilenemedi. Kaydedilmiş katalog korunur; bağlantı kurulduğunda tekrar deneyin.",
     "catalogEmpty": "Kullanılabilir eklenti yok.",
@@ -1660,7 +1660,7 @@
     "catalogReplace": "Değiştir",
     "catalogInstall": "Yükle",
     "catalogConfirm": "{{name}} {{version}} indirilip yüklensin mi? Mevcut yerel paket yalnızca doğrulamadan sonra değiştirilir.",
-    "managementDescription": "Platformdan eklenti yükleyin ve yüklü eklentileri yönetin."
+    "managementDescription": "Katalog bu sayfa açıldığında eşitlenir. Yüklenecek ve güncellenecek eklentileri siz seçersiniz."
   },
   "exampleCenter": {
     "title": "Example Center",

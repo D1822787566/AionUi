@@ -1652,7 +1652,7 @@
     "noSettings": "Aucun paramètre personnalisé.",
     "catalogTitle": "Centre de plugins",
     "catalogDescription": "Consultez les plugins de la plateforme et choisissez ceux à installer. Leur activation est une étape distincte.",
-    "catalogRefresh": "Actualiser le catalogue",
+    "catalogRefresh": "Synchroniser le catalogue",
     "catalogConnect": "Configurez l’adresse de la plateforme dans la fabrique de capacités pour consulter les plugins.",
     "catalogFailed": "Impossible d’actualiser les plugins. Le catalogue enregistré est conservé ; réessayez après reconnexion.",
     "catalogEmpty": "Aucun plugin disponible.",
@@ -1660,7 +1660,7 @@
     "catalogReplace": "Remplacer",
     "catalogInstall": "Installer",
     "catalogConfirm": "Télécharger et installer {{name}} {{version}} ? Le paquet local existant sera remplacé après validation.",
-    "managementDescription": "Installez des plugins depuis la plateforme et gérez vos plugins installés."
+    "managementDescription": "Le catalogue est synchronisé à l’ouverture de cette page. Vous choisissez les installations et les mises à jour."
   },
   "exampleCenter": {
     "title": "Example Center",

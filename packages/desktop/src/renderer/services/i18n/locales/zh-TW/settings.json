@@ -1654,7 +1654,7 @@
     "noSettings": "此外掛沒有自訂設定。",
     "catalogTitle": "外掛中心",
     "catalogDescription": "同步平台外掛目錄，按需選擇安裝；安裝後可透過開關啟用。",
-    "catalogRefresh": "重新整理目錄",
+    "catalogRefresh": "同步目錄",
     "catalogConnect": "請先在能力工廠中設定平台位址，再同步外掛目錄。",
     "catalogFailed": "外掛目錄同步失敗；現有快取會保留，可在連線恢復後重試。",
     "catalogEmpty": "暫無可安裝外掛。",
@@ -1662,7 +1662,7 @@
     "catalogReplace": "取代",
     "catalogInstall": "安裝",
     "catalogConfirm": "下載並安裝 {{name}} {{version}}？現有本機套件僅在驗證通過後取代。",
-    "managementDescription": "從平台按需安裝外掛，管理已安裝的外掛。"
+    "managementDescription": "開啟頁面時自動同步目錄，安裝與更新由你決定。"
   },
   "exampleCenter": {
     "title": "Example Center",

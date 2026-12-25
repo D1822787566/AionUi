@@ -158,4 +158,13 @@ describe('plugin discovery and explicit installation', () => {
     expect(await screen.findByText('settings.plugins.catalogConnect')).toBeTruthy();
     expect(fixture.install).not.toHaveBeenCalled();
   });
+  it('keeps the previously synced catalog when a manual sync fails without starting installation', async () => {
+    mount();
+    await screen.findByText('Renderer');
+    fixture.catalog.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.click(screen.getByRole('button', { name: 'settings.plugins.catalogRefresh' }));
+    expect(await screen.findByText('settings.plugins.catalogFailed')).toBeTruthy();
+    expect(screen.getByText('Renderer')).toBeTruthy();
+    expect(fixture.install).not.toHaveBeenCalled();
+  });
 });

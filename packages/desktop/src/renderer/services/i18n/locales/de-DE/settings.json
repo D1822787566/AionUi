@@ -1652,7 +1652,7 @@
     "noSettings": "Keine eigenen Einstellungen.",
     "catalogTitle": "Plugin-Center",
     "catalogDescription": "Plattform-Plugins durchsuchen und gezielt installieren. Die Aktivierung erfolgt separat.",
-    "catalogRefresh": "Katalog aktualisieren",
+    "catalogRefresh": "Katalog synchronisieren",
     "catalogConnect": "Konfigurieren Sie die Plattformadresse in der Capability Factory, um Plugins anzuzeigen.",
     "catalogFailed": "Plugins konnten nicht aktualisiert werden. Der gespeicherte Katalog bleibt erhalten. Versuchen Sie es bei bestehender Verbindung erneut.",
     "catalogEmpty": "Keine Plugins verfügbar.",
@@ -1660,7 +1660,7 @@
     "catalogReplace": "Ersetzen",
     "catalogInstall": "Installieren",
     "catalogConfirm": "{{name}} {{version}} herunterladen und installieren? Ein vorhandenes lokales Paket wird erst nach Prüfung ersetzt.",
-    "managementDescription": "Installieren Sie Plugins von der Plattform und verwalten Sie installierte Plugins."
+    "managementDescription": "Der Katalog wird beim Öffnen dieser Seite synchronisiert. Sie entscheiden über Installation und Updates."
   },
   "exampleCenter": {
     "title": "Example Center",

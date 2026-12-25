@@ -1653,7 +1653,7 @@
     "noSettings": "这个插件没有自定义设置。",
     "catalogTitle": "插件中心",
     "catalogDescription": "同步平台插件目录，按需选择安装；安装后可通过开关启用。",
-    "catalogRefresh": "刷新目录",
+    "catalogRefresh": "同步目录",
     "catalogConnect": "请先在能力工厂中配置平台地址，再同步插件目录。",
     "catalogFailed": "插件目录同步失败；已有缓存会保留，可在连接恢复后重试。",
     "catalogEmpty": "暂无可安装插件。",
@@ -1661,7 +1661,7 @@
     "catalogReplace": "替换",
     "catalogInstall": "安装",
     "catalogConfirm": "下载并安装 {{name}} {{version}}？已有本地包仅在校验通过后替换。",
-    "managementDescription": "从平台按需安装插件，管理已安装的插件。"
+    "managementDescription": "打开页面自动同步目录，安装与更新由你决定。"
   },
   "exampleCenter": {
     "title": "示例中心",

@@ -1652,7 +1652,7 @@
     "noSettings": "No custom settings.",
     "catalogTitle": "Plugin Center",
     "catalogDescription": "Browse platform plugins and choose what to install. Enabling a plugin is a separate step.",
-    "catalogRefresh": "Refresh catalog",
+    "catalogRefresh": "Sync catalog",
     "catalogConnect": "Configure the platform address in Capability Factory to browse plugins.",
     "catalogFailed": "Could not refresh plugins. Any saved catalog is shown; try again when connected.",
     "catalogEmpty": "No plugins available.",
@@ -1660,7 +1660,7 @@
     "catalogReplace": "Replace",
     "catalogInstall": "Install",
     "catalogConfirm": "Download and install {{name}} {{version}}? An existing local package will be replaced only after validation.",
-    "managementDescription": "Install plugins from the platform and manage installed plugins."
+    "managementDescription": "The catalog syncs when you open this page. You choose what to install or update."
   },
   "exampleCenter": {
     "title": "Example Center",
