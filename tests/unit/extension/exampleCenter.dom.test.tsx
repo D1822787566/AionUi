@@ -2,7 +2,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ExampleCenter from '@/renderer/pages/ExampleCenter';
-const fixture = vi.hoisted(() => ({ invoke: vi.fn(), enabled: true }));
+const fixture = vi.hoisted(() => ({ invoke: vi.fn(), enabled: true, theme: 'light' as 'light' | 'dark' }));
 vi.mock('@/renderer/pages/ExampleCenter/useExampleCenter', () => ({
   exampleCatalog: { invoke: fixture.invoke },
   useExampleCenterEnabled: () => fixture.enabled,
@@ -10,6 +10,9 @@ vi.mock('@/renderer/pages/ExampleCenter/useExampleCenter', () => ({
     `http://platform.test/${item.resourceId}/${action}`,
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('@/renderer/hooks/context/ThemeContext', () => ({
+  useThemeContext: () => ({ theme: fixture.theme ?? 'light' }),
+}));
 vi.mock('@icon-park/react', () => ({
   ArrowLeft: () => null,
   Refresh: () => null,
@@ -41,6 +44,7 @@ const state = {
 };
 beforeEach(() => {
   fixture.enabled = true;
+  fixture.theme = 'light';
   fixture.invoke.mockReset().mockResolvedValue(state);
   vi.stubGlobal(
     'fetch',
@@ -77,6 +81,30 @@ describe('example-center page state and resource lifecycle', () => {
       })
     );
     expect(await screen.findByText('EXAMPLE_WEB_FAILED')).toBeDefined();
+  });
+  it('fills the web detail area and relays the active theme to the isolated document', async () => {
+    const { container, rerender } = render(<ExampleCenter />);
+    fireEvent.click(await screen.findByText('settings.exampleCenter.browse'));
+    await waitFor(() => expect(container.querySelector('iframe')).not.toBeNull());
+    const root = container.querySelector('[data-example-detail="web"]');
+    expect(root).toBeDefined();
+    expect(root?.className).toContain('webDetailRoot');
+    const frame = container.querySelector('iframe')!;
+    const postMessage = vi.spyOn(frame.contentWindow!, 'postMessage');
+    fireEvent.load(frame);
+    expect(postMessage).toHaveBeenCalledWith(
+      { type: 'example-center-theme', appearance: 'light', embedded: true },
+      '*'
+    );
+    fixture.theme = 'dark';
+    rerender(<ExampleCenter />);
+    await waitFor(() =>
+      expect(postMessage).toHaveBeenCalledWith(
+        { type: 'example-center-theme', appearance: 'dark', embedded: true },
+        '*'
+      )
+    );
+    postMessage.mockRestore();
   });
   it('refreshes the catalog without replacing an active video', async () => {
     const { container } = render(<ExampleCenter />);

@@ -6,9 +6,11 @@ import { exampleCatalog, resourceUrl, useExampleCenterEnabled } from './useExamp
 import type { CatalogState, Example } from './types';
 import styles from './example-center.module.css';
 import Thumbnail from './Thumbnail';
+import { useThemeContext } from '@/renderer/hooks/context/ThemeContext';
 
 export default function ExampleCenter() {
   const { t } = useTranslation();
+  const { theme } = useThemeContext();
   const enabled = useExampleCenterEnabled();
   const [state, setState] = useState<CatalogState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -19,6 +21,12 @@ export default function ExampleCenter() {
   const [media, setMedia] = useState('');
   const request = useRef(0);
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const syncFrameTheme = useCallback(() => {
+    frameRef.current?.contentWindow?.postMessage(
+      { type: 'example-center-theme', appearance: theme, embedded: true },
+      '*'
+    );
+  }, [theme]);
   useEffect(() => {
     const report = (event: MessageEvent) => {
       if (
@@ -32,6 +40,9 @@ export default function ExampleCenter() {
     window.addEventListener('message', report);
     return () => window.removeEventListener('message', report);
   }, []);
+  useEffect(() => {
+    if (document) syncFrameTheme();
+  }, [document, syncFrameTheme]);
   const mounted = useRef(true);
   const clear = useCallback(() => {
     request.current++;
@@ -112,7 +123,10 @@ export default function ExampleCenter() {
   const selected = state?.catalog?.topics.find((p) => p.id === topic);
   const items = state?.catalog?.items.filter((p) => p.topicId === topic) ?? [];
   return (
-    <div className={styles.root}>
+    <div
+      className={`${styles.root} ${detail?.format === 'web' ? styles.webDetailRoot : ''}`}
+      data-example-detail={detail?.format ?? 'list'}
+    >
       <header className={styles.header}>
         <div>
           <h1>{t('settings.exampleCenter.title')}</h1>
@@ -177,6 +191,7 @@ export default function ExampleCenter() {
                   sandbox='allow-scripts'
                   referrerPolicy='no-referrer'
                   srcDoc={document}
+                  onLoad={syncFrameTheme}
                 />
               )}
               {!media && !document && !busy && <Empty description={t('settings.exampleCenter.connect')} />}
