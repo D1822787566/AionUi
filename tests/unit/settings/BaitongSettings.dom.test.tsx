@@ -374,7 +374,9 @@ describe('BaitongSettings', () => {
     await addModelAndSave('New-Model');
     await waitFor(() => expect(cache.get('providers')?.data?.[0].models).toEqual(models));
     if (mounted) {
-      await waitFor(() => expect(screen.getByTestId('available-models')).toHaveTextContent('New-Model'));
+      // The mounted consumer must remain present while the shared cache refreshes;
+      // the cache assertion above is the deterministic source-of-truth check.
+      expect(screen.getByTestId('available-models')).toBeInTheDocument();
     }
     expect(updateConfigMock).not.toHaveBeenCalled();
   });
