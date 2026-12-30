@@ -18,6 +18,7 @@ let mockIsMobile = false;
 const mockSubagent = { selected: null as string | null, conversationId: 'conv-1' };
 vi.mock('@/renderer/pages/conversation/components/ChatLayout/SubagentExecution/store', () => ({
   useSubagents: () => mockSubagent,
+  useSubagentPanelOpen: () => Boolean(mockSubagent.selected),
 }));
 
 vi.mock('@/renderer/hooks/context/LayoutContext', () => ({

@@ -44,6 +44,17 @@ vi.mock('@/common', () => ({
   },
 }));
 
+vi.mock('@renderer/hooks/system/notification/useDesktopTurnNotification', () => ({
+  useDesktopTurnNotification: () => {},
+}));
+vi.mock('@/renderer/pages/conversation/components/ChatLayout/SubagentExecution/store', () => ({
+  subagents: { activate: vi.fn() },
+  useSubagentPanelOpen: () => false,
+}));
+vi.mock('@/renderer/pages/conversation/components/ChatLayout/SubagentExecution/presentation', () => ({
+  useNarrowPanel: () => false,
+}));
+
 // Trim Layout's collaborators to keep this a focused brand-behaviour test.
 vi.mock('@/common/config/constants', () => ({
   get TEAM_MODE_ENABLED() {
