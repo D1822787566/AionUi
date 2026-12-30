@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SWRConfig } from 'swr';
 
@@ -101,6 +101,10 @@ vi.mock('@renderer/pages/settings/components/SettingsPageHeader', () => ({
 }));
 
 import BaitongSettings from '@/renderer/pages/settings/BaitongSettings';
+
+// The full Vitest suite transforms many renderer modules concurrently on Windows;
+// allow the catalog's initial asynchronous load to settle under that load.
+configure({ asyncUtilTimeout: 10000 });
 
 const makeStatus = (session: Partial<BaitongStatus['session']> = {}): BaitongStatus => ({
   adapter: {
@@ -215,6 +219,7 @@ const changeLogAndSave = async () => {
 describe('BaitongSettings', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.useRealTimers();
     vi.stubGlobal(
       'matchMedia',
       vi.fn(() => ({
