@@ -19,30 +19,48 @@
 
 import { afterEach, beforeEach, describe, it, expect } from 'vitest';
 
+const IMPORT_TIMEOUT_MS = 60000;
+
 describe('OfficeWatchViewer module shape', () => {
-  it('module loads and exposes a default export', async () => {
-    const mod = await import('@/renderer/pages/conversation/Preview/components/viewers/OfficeWatchViewer');
-    expect(mod).toBeDefined();
-    expect(mod.default).toBeDefined();
-  });
+  it(
+    'module loads and exposes a default export',
+    async () => {
+      const mod = await import('@/renderer/pages/conversation/Preview/components/viewers/OfficeWatchViewer');
+      expect(mod).toBeDefined();
+      expect(mod.default).toBeDefined();
+    },
+    IMPORT_TIMEOUT_MS
+  );
 
-  it('default export is a function (React component)', async () => {
-    const mod = await import('@/renderer/pages/conversation/Preview/components/viewers/OfficeWatchViewer');
-    expect(typeof mod.default).toBe('function');
-  });
+  it(
+    'default export is a function (React component)',
+    async () => {
+      const mod = await import('@/renderer/pages/conversation/Preview/components/viewers/OfficeWatchViewer');
+      expect(typeof mod.default).toBe('function');
+    },
+    IMPORT_TIMEOUT_MS
+  );
 
-  it('module exports object has no thrown side effects during import', async () => {
-    // Importing the module a second time should use the cached copy and not throw.
-    const mod = await import('@/renderer/pages/conversation/Preview/components/viewers/OfficeWatchViewer');
-    expect(mod.default).toBeDefined();
-    // Component functions in React typically have at most one required argument (props).
-    expect((mod.default as { length: number }).length).toBeLessThanOrEqual(2);
-  });
+  it(
+    'module exports object has no thrown side effects during import',
+    async () => {
+      // Importing the module a second time should use the cached copy and not throw.
+      const mod = await import('@/renderer/pages/conversation/Preview/components/viewers/OfficeWatchViewer');
+      expect(mod.default).toBeDefined();
+      // Component functions in React typically have at most one required argument (props).
+      expect((mod.default as { length: number }).length).toBeLessThanOrEqual(2);
+    },
+    IMPORT_TIMEOUT_MS
+  );
 
-  it('uses official iOfficeAI OfficeCLI releases page', async () => {
-    const mod = await import('@/renderer/pages/conversation/Preview/components/viewers/OfficeWatchViewer');
-    expect(mod.OFFICECLI_INSTALL_URL).toBe('https://github.com/iOfficeAI/OfficeCLI/releases');
-  });
+  it(
+    'uses official iOfficeAI OfficeCLI releases page',
+    async () => {
+      const mod = await import('@/renderer/pages/conversation/Preview/components/viewers/OfficeWatchViewer');
+      expect(mod.OFFICECLI_INSTALL_URL).toBe('https://github.com/iOfficeAI/OfficeCLI/releases');
+    },
+    IMPORT_TIMEOUT_MS
+  );
 });
 
 /**

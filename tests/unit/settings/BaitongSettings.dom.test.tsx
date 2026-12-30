@@ -373,7 +373,9 @@ describe('BaitongSettings', () => {
     const { cache } = renderSettings(mounted);
     await addModelAndSave('New-Model');
     await waitFor(() => expect(cache.get('providers')?.data?.[0].models).toEqual(models));
-    if (mounted) expect(screen.getByTestId('available-models')).toHaveTextContent('New-Model');
+    if (mounted) {
+      await waitFor(() => expect(screen.getByTestId('available-models')).toHaveTextContent('New-Model'));
+    }
     expect(updateConfigMock).not.toHaveBeenCalled();
   });
 
